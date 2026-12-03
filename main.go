@@ -51,7 +51,7 @@ func preview(im *image.RGBA,x,y int,b []byte){
  if len(b)!=thumbBytes {rect(im,x,y,94,80,bg);label(im,x+10,y+35,1,x+90,"NO PREVIEW",muted);return}
  for j:=0;j<80;j++{for i:=0;i<94;i++{v:=binary.LittleEndian.Uint16(b[(j*94+i)*2:]);im.SetRGBA(x+i,y+j,color.RGBA{uint8(uint32(v>>11)*255/31),uint8(uint32(v>>5&63)*255/63),uint8(uint32(v&31)*255/31),255})}}
 }
-type result struct { kind string; packs []pack; thumb []byte; id string; err error }
+type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage }
 type store struct {
  root,dir,cache string; c *http.Client; packs []pack
  index,tab int; message string; busy string; cancel context.CancelFunc
@@ -59,6 +59,7 @@ type store struct {
  progress atomic.Int32; results chan result
  previews map[string][]byte; failed map[string]bool
  confirm bool
+ gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; touchX,touchY int; touchDown bool; cacheOrder []string
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
 func (s *store) rows()[]pack{if s.tab==0{return s.packs};return s.local}
@@ -74,6 +75,7 @@ func (s *store) refresh(){
 }
 func (s *store) requestThumb(){
  if s.busy!=""||s.confirm{return}
+ if s.gallery!=nil{s.requestGallery();return}
  rows:=s.rows();start:=s.index/2*2
  for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];id:=key(p);if s.previews[id]!=nil||s.failed[id]{continue}
   s.start("PREVIEW",func(ctx context.Context)result{b,e:=thumbnail(ctx,s.c,s.cache,p);return result{id:id,thumb:b,err:e}});return
@@ -84,7 +86,7 @@ func (s *store) selectPack(){
  p:=rows[s.index]
  if s.busy=="PREVIEW"{s.pending=&p;s.cancel();return}
  if s.busy!=""{return}
- s.activate(p)
+ s.openGallery(p)
 }
 func (s *store) activate(p pack){
  if installed(s.dir,p){s.confirm=true;s.message="REMOVE THIS PACK?";return}
@@ -96,26 +98,28 @@ func (s *store) removeSelected(){
  s.confirm=false;s.local=localPacks(s.dir);s.clamp()
 }
 func (s *store) draw(im *image.RGBA){
- rect(im,0,0,375,320,bg);label(im,18,15,2,358,"WALLPAPERS",ink)
+ if s.gallery!=nil{s.drawGallery(im);return}
+ rect(im,0,0,375,320,bg);header(im,"WALLPAPERS")
  label(im,278,20,1,365,"REFRESH",accent)
- for i,name:=range []string{"BROWSE","INSTALLED"}{x:=18+i*171;c:=panel;if s.tab==i{c=selected};rect(im,x,45,168,24,c);label(im,x+12,53,1,x+165,name,ink);if s.tab==i{rect(im,x,67,168,2,accent)}}
+ for i,name:=range []string{"BROWSE","MY WALLPAPERS"}{x:=18+i*171;c:=panel;if s.tab==i{c=selected};rect(im,x,45,168,24,c);label(im,x+12,53,1,x+165,name,ink);if s.tab==i{rect(im,x,67,168,2,accent)}}
  rows:=s.rows();start:=s.index/2*2
  if len(rows)==0{label(im,23,102,1,352,"NO WALLPAPER PACKS",ink);label(im,23,121,1,352,"PLAY TO REFRESH CATALOG",muted)}
  for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];y:=78+(i-start)*91;c:=panel;if i==s.index{c=selected};rect(im,18,y,339,86,c)
-  if i==s.index{rect(im,18,y,3,86,accent)}
+  if i==s.index{outline(im,18,y,339,86,accent)}
   preview(im,25,y+3,s.previews[key(p)])
   label(im,130,y+9,2,353,p.Title,ink)
-  label(im,130,y+32,1,353,fmt.Sprintf("%d WALLPAPERS  V%s",p.Count,p.Version),muted)
-  action:="GET";if installed(s.dir,p){action="INSTALLED"}
+  label(im,130,y+32,1,353,fmt.Sprintf("%d WALLPAPERS",p.Count),muted)
+  action:="VIEW PACK";if installed(s.dir,p){action="INSTALLED"}
   label(im,130,y+57,1,353,fmt.Sprintf("%s  %.1f MB",action,float64(p.Bytes)/1048576),accent)
  }
  if s.confirm{rect(im,44,120,287,85,selected);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",muted)}
  msg:=s.message
  if s.busy=="DOWNLOADING"{msg=fmt.Sprintf("DOWNLOADING %d%%",s.progress.Load());rect(im,18,267,339,3,panel);rect(im,18,267,339*int(s.progress.Load())/100,3,accent)}else if s.busy=="CHECKING"{msg="CHECKING CATALOG..."}
  label(im,18,278,1,357,msg,accent)
- label(im,18,303,1,357,"WHEEL BROWSE  CENTRE GET  RETURN BACK",muted)
+ label(im,18,303,1,357,"WHEEL BROWSE  CENTRE OPEN  RETURN BACK",muted)
 }
 func (s *store) handle(e event,w *wheelMotion)bool{
+ if s.gallery!=nil{return s.handleGallery(e,w)}
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
   if s.confirm{s.confirm=false;s.message="";return false};if s.busy=="PREVIEW"{s.pending=nil;s.cancel();return true};if s.busy!=""{s.cancel();s.message="CANCELLING";return false};return true
  }
@@ -135,6 +139,7 @@ func (s *store) handle(e event,w *wheelMotion)bool{
  return false
 }
 func main(){
+ applyTheme(os.Getenv("Q2_POPUP"))
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
@@ -155,10 +160,11 @@ func main(){
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
    case "CHECKING":if r.err!=nil{s.message="OFFLINE - PLAY TO RETRY"}else{s.packs=r.packs;s.clamp();s.message="CATALOG UPDATED"}
-   case "PREVIEW":if r.err==nil{if len(s.previews)>=4{s.previews=map[string][]byte{}};s.previews[r.id]=r.thumb}else{s.failed[r.id]=true}
-   case "DOWNLOADING":if r.err!=nil{if r.err==context.Canceled{s.message="CANCELLED"}else{s.message="DOWNLOAD FAILED";log.Print(r.err)}}else{s.message="PACK INSTALLED";s.local=localPacks(s.dir)}
-   };if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.activate(p)}};dirty=true
-  case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};s.requestThumb()
+   case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if r.err!=context.Canceled{s.failed[r.id]=true}
+   case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="PREVIEW UNAVAILABLE - PLAY TO RETRY"}}
+   case "DOWNLOADING":if r.err!=nil{if r.err==context.Canceled{s.message="CANCELLED"}else{s.message="DOWNLOAD FAILED";log.Print(r.err)}}else{s.message="PACK INSTALLED";s.local=localPacks(s.dir);if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage()}}
+   };if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
+  case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }
  }
 }
