@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "id": "world-travel",
+  "version": "1-4f90daa7cf9501ba",
+  "images": [
+    {
+      "id": "cappadocia",
+      "name": "Cappadocia",
+      "file": "world-travel-cappadocia.rgb565",
+      "thumbnail": "cappadocia.rgb565",
+      "preview": "cappadocia-detail.rgb565"
+    },
+    {
+      "id": "cinque-terre",
+      "name": "Cinque Terre",
+      "file": "world-travel-cinque-terre.rgb565",
+      "thumbnail": "cinque-terre.rgb565",
+      "preview": "cinque-terre-detail.rgb565"
+    },
+    {
+      "id": "eiffel-tower",
+      "name": "Eiffel Tower",
+      "file": "world-travel-eiffel-tower.rgb565",
+      "thumbnail": "eiffel-tower.rgb565",
+      "preview": "eiffel-tower-detail.rgb565"
+    },
+    {
+      "id": "giza",
+      "name": "Giza",
+      "file": "world-travel-giza.rgb565",
+      "thumbnail": "giza.rgb565",
+      "preview": "giza-detail.rgb565"
+    },
+    {
+      "id": "gold-temple",
+      "name": "Gold Temple",
+      "file": "world-travel-gold-temple.rgb565",
+      "thumbnail": "gold-temple.rgb565",
+      "preview": "gold-temple-detail.rgb565"
+    },
+    {
+      "id": "gondola",
+      "name": "Gondola",
+      "file": "world-travel-gondola.rgb565",
+      "thumbnail": "gondola.rgb565",
+      "preview": "gondola-detail.rgb565"
+    },
+    {
+      "id": "hoi-an",
+      "name": "Hoi An",
+      "file": "world-travel-hoi-an.rgb565",
+      "thumbnail": "hoi-an.rgb565",
+      "preview": "hoi-an-detail.rgb565"
+    },
+    {
+      "id": "kyoto-at-night",
+      "name": "Kyoto At Night",
+      "file": "world-travel-kyoto-at-night.rgb565",
+      "thumbnail": "kyoto-at-night.rgb565",
+      "preview": "kyoto-at-night-detail.rgb565"
+    },
+    {
+      "id": "manhattan",
+      "name": "Manhattan",
+      "file": "world-travel-manhattan.rgb565",
+      "thumbnail": "manhattan.rgb565",
+      "preview": "manhattan-detail.rgb565"
+    },
+    {
+      "id": "marrakech-riad",
+      "name": "Marrakech Riad",
+      "file": "world-travel-marrakech-riad.rgb565",
+      "thumbnail": "marrakech-riad.rgb565",
+      "preview": "marrakech-riad-detail.rgb565"
+    },
+    {
+      "id": "moroccan-arch",
+      "name": "Moroccan Arch",
+      "file": "world-travel-moroccan-arch.rgb565",
+      "thumbnail": "moroccan-arch.rgb565",
+      "preview": "moroccan-arch-detail.rgb565"
+    },
+    {
+      "id": "new-york",
+      "name": "New York",
+      "file": "world-travel-new-york.rgb565",
+      "thumbnail": "new-york.rgb565",
+      "preview": "new-york-detail.rgb565"
+    },
+    {
+      "id": "norwegian-fjord",
+      "name": "Norwegian Fjord",
+      "file": "world-travel-norwegian-fjord.rgb565",
+      "thumbnail": "norwegian-fjord.rgb565",
+      "preview": "norwegian-fjord-detail.rgb565"
+    },
+    {
+      "id": "petra",
+      "name": "Petra",
+      "file": "world-travel-petra.rgb565",
+      "thumbnail": "petra.rgb565",
+      "preview": "petra-detail.rgb565"
+    },
+    {
+      "id": "rainy-cafe",
+      "name": "Rainy Cafe",
+      "file": "world-travel-rainy-cafe.rgb565",
+      "thumbnail": "rainy-cafe.rgb565",
+      "preview": "rainy-cafe-detail.rgb565"
+    },
+    {
+      "id": "rainy-tokyo",
+      "name": "Rainy Tokyo",
+      "file": "world-travel-rainy-tokyo.rgb565",
+      "thumbnail": "rainy-tokyo.rgb565",
+      "preview": "rainy-tokyo-detail.rgb565"
+    },
+    {
+      "id": "santorini-dusk",
+      "name": "Santorini Dusk",
+      "file": "world-travel-santorini-dusk.rgb565",
+      "thumbnail": "santorini-dusk.rgb565",
+      "preview": "santorini-dusk-detail.rgb565"
+    },
+    {
+      "id": "santorini-village",
+      "name": "Santorini Village",
+      "file": "world-travel-santorini-village.rgb565",
+      "thumbnail": "santorini-village.rgb565",
+      "preview": "santorini-village-detail.rgb565"
+    },
+    {
+      "id": "sigiriya",
+      "name": "Sigiriya",
+      "file": "world-travel-sigiriya.rgb565",
+      "thumbnail": "sigiriya.rgb565",
+      "preview": "sigiriya-detail.rgb565"
+    },
+    {
+      "id": "taj-mahal",
+      "name": "Taj Mahal",
+      "file": "world-travel-taj-mahal.rgb565",
+      "thumbnail": "taj-mahal.rgb565",
+      "preview": "taj-mahal-detail.rgb565"
+    },
+    {
+      "id": "venetian-reflections",
+      "name": "Venetian Reflections",
+      "file": "world-travel-venetian-reflections.rgb565",
+      "thumbnail": "venetian-reflections.rgb565",
+      "preview": "venetian-reflections-detail.rgb565"
+    },
+    {
+      "id": "venice-canal",
+      "name": "Venice Canal",
+      "file": "world-travel-venice-canal.rgb565",
+      "thumbnail": "venice-canal.rgb565",
+      "preview": "venice-canal-detail.rgb565"
+    }
+  ]
+}

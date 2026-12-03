@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "tropical-escape",
+  "version": "1-45d48dd8f1fe8583",
+  "images": [
+    {
+      "id": "coral-reef",
+      "name": "Coral Reef",
+      "file": "tropical-escape-coral-reef.rgb565",
+      "thumbnail": "coral-reef.rgb565",
+      "preview": "coral-reef-detail.rgb565"
+    },
+    {
+      "id": "jungle-falls",
+      "name": "Jungle Falls",
+      "file": "tropical-escape-jungle-falls.rgb565",
+      "thumbnail": "jungle-falls.rgb565",
+      "preview": "jungle-falls-detail.rgb565"
+    },
+    {
+      "id": "overwater-bungalows",
+      "name": "Overwater Bungalows",
+      "file": "tropical-escape-overwater-bungalows.rgb565",
+      "thumbnail": "overwater-bungalows.rgb565",
+      "preview": "overwater-bungalows-detail.rgb565"
+    },
+    {
+      "id": "rice-terraces",
+      "name": "Rice Terraces",
+      "file": "tropical-escape-rice-terraces.rgb565",
+      "thumbnail": "rice-terraces.rgb565",
+      "preview": "rice-terraces-detail.rgb565"
+    },
+    {
+      "id": "tropical-sunset",
+      "name": "Tropical Sunset",
+      "file": "tropical-escape-tropical-sunset.rgb565",
+      "thumbnail": "tropical-sunset.rgb565",
+      "preview": "tropical-sunset-detail.rgb565"
+    },
+    {
+      "id": "vietnam-beach",
+      "name": "Vietnam Beach",
+      "file": "tropical-escape-vietnam-beach.rgb565",
+      "thumbnail": "vietnam-beach.rgb565",
+      "preview": "vietnam-beach-detail.rgb565"
+    }
+  ]
+}
