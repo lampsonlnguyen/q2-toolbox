@@ -13,8 +13,9 @@ func applyTheme(value string){
  if themeStyle=="classic"{copy(titleRamp[:],c[6:38])}
 }
 func mixColor(a,b color.RGBA,n,d int)color.RGBA{return color.RGBA{uint8((int(a.R)*(d-n)+int(b.R)*n)/d),uint8((int(a.G)*(d-n)+int(b.G)*n)/d),uint8((int(a.B)*(d-n)+int(b.B)*n)/d),255}}
-func header(im *image.RGBA,title string){
+func header(im *image.RGBA,title string){headerRaw(im,tr(title))}
+func headerRaw(im *image.RGBA,title string){
  if themeStyle=="classic"{for y:=0;y<36;y++{rect(im,0,y,375,1,titleRamp[y*32/36])}}
- x:=60;if title=="WALLPAPERS"{x=18};label(im,x,15,2,365,title,ink)
+ x:=60;if title==tr("WALLPAPERS"){x=18};rawLabel(im,x,15,2,365,title,ink)
  rect(im,12,36,351,1,accent)
 }

@@ -181,3 +181,7 @@ My Wallpapers includes All Wallpapers and Favorites. In a downloaded full-screen
 ### Updates and storage
 
 The Updates tab lists installed collections whose advertised version differs. Installing the current version validates and commits it before retiring older managed versions of the same collection; failed downloads retain the existing pack. Old folders containing unexpected user files are preserved. Favorites are version-independent. Settings (top right) shows installed image bytes, preview-cache bytes and free SD space, with a confirmed Clear Preview Cache action that preserves catalog, favorites and all artwork. Play/Pause on the home screen refreshes the catalog.
+
+### System language
+
+Wallpapers reads `[Q2POD] LANG` from `/mnt/data/config.ini` and loads exact shared label rows (`key == English`) from `/mnt/data/q2-lang-<code>.tsv`. There are no app-specific translation files. Missing labels and unsupported glyphs fall back to English. Collection and image names are content metadata and are not translated. The build generates compact bitmap glyphs from Noto Sans (Latin, Vietnamese, Greek, Cyrillic, Japanese, Korean and Chinese); source font files are not packaged. Complex script shaping is not implemented. Building locally requires Pillow, fontTools, fonts-noto-core and fonts-noto-cjk.

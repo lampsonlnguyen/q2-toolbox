@@ -157,20 +157,20 @@ func (s *store) drawGallery(im *image.RGBA){
  if s.full&&len(s.images)>0{
   v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)]
   switch len(b){case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);msg:="LOADING PREVIEW";if s.failed[imageKey(p,v,true)]{msg="PREVIEW UNAVAILABLE"};label(im,105,205,1,370,msg,ink)}
-  if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});label(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if s.localImage(){hint:="PLAY: ADD FAVORITE";if s.isFavorite(v,p){hint="PLAY: REMOVE FAVORITE"};label(im,12,305,1,270,hint,color.RGBA{210,210,210,255});label(im,280,305,1,370,"FAVORITE",color.RGBA{210,210,210,255})}else{label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
+  if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});rawLabel(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if s.localImage(){hint:="PLAY: ADD FAVORITE";if s.isFavorite(v,p){hint="PLAY: REMOVE FAVORITE"};label(im,12,305,1,270,hint,color.RGBA{210,210,210,255});label(im,280,305,1,370,"FAVORITE",color.RGBA{210,210,210,255})}else{label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
   return
  }
- header(im,p.Title);label(im,12,18,1,45,"BACK",ink)
+ if isVirtual(p){header(im,p.Title)}else{headerRaw(im,p.Title)};label(im,12,18,1,45,"BACK",ink)
  label(im,12,43,1,363,s.galleryInfo(p),muted)
  start:=s.imageIndex/6*6
  for i:=start;i<start+6&&i<len(s.images);i++{v:=s.images[i];x:=12+((i-start)%3)*117;y:=62+((i-start)/3)*98
   rect(im,x,y,113,96,panel);if i==s.imageIndex{outline(im,x,y,113,96,accent)}
-  preview(im,x+9,y+3,s.previews[imageKey(p,v,false)]);label(im,x+5,y+86,1,x+109,v.Name,ink);if s.isFavorite(v,p){rect(im,x+96,y+5,12,12,accent);label(im,x+99,y+7,1,x+108,"F",bg)}
+  preview(im,x+9,y+3,s.previews[imageKey(p,v,false)]);rawLabel(im,x+5,y+86,1,x+109,v.Name,ink);if s.isFavorite(v,p){rect(im,x+96,y+5,12,12,accent);label(im,x+99,y+7,1,x+108,"F",bg)}
  }
  if len(s.images)==0{msg:="LOADING COLLECTION";if s.galleryError{msg="PREVIEWS UNAVAILABLE"};if installed(s.dir,p)||isVirtual(p){msg="NO WALLPAPERS YET"};label(im,30,125,1,365,msg,muted)}
  action:="DOWNLOAD PACK";if s.hasOlder(p)&&!installed(s.dir,p){action="UPDATE PACK"};if installed(s.dir,p){action="REMOVE PACK"};if isVirtual(p){action="TOGGLE FAVORITE"}
  rect(im,12,270,351,26,selected);label(im,24,278,1,358,action,ink)
- if s.busy=="DOWNLOADING"{rect(im,12,270,351*int(s.progress.Load())/100,26,accent);label(im,24,278,1,358,fmt.Sprintf("DOWNLOADING %d%%",s.progress.Load()),ink)}
+ if s.busy=="DOWNLOADING"{rect(im,12,270,351*int(s.progress.Load())/100,26,accent);label(im,24,278,1,358,fmt.Sprintf("%s %d%%",tr("DOWNLOADING"),s.progress.Load()),ink)}
  if s.confirm{rect(im,44,116,287,86,selected);outline(im,44,116,287,86,accent);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",ink)}
- msg:=s.message;if msg==""{msg="CENTRE PREVIEW  PLAY "+action};label(im,12,307,1,363,msg,muted)
+ msg:=s.message;if msg==""{msg=tr("CENTRE PREVIEW")+"  "+tr("PLAY")+" "+tr(action)};label(im,12,307,1,363,msg,muted)
 }

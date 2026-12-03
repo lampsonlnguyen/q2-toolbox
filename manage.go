@@ -68,10 +68,10 @@ func(s *store)drawSettings(im *image.RGBA){
  rect(im,0,0,375,320,bg);header(im,"SETTINGS");label(im,12,18,1,48,"BACK",ink)
  st:=s.storage
  label(im,18,53,2,357,"STORAGE",ink)
- label(im,18,80,1,357,fmt.Sprintf("%d COLLECTIONS / %d WALLPAPERS",st.collections,st.images),muted)
- label(im,18,99,1,357,fmt.Sprintf("WALLPAPERS: %.1f MB",float64(st.art)/1048576),ink)
- label(im,18,118,1,357,fmt.Sprintf("PREVIEW CACHE: %.1f MB",float64(st.cache)/1048576),ink)
- free:="FREE SPACE: UNKNOWN";if st.freeKnown{free=fmt.Sprintf("FREE SPACE: %.1f MB",float64(st.free)/1048576)}
+ label(im,18,80,1,357,fmt.Sprintf("%d %s / %d %s",st.collections,tr("COLLECTIONS"),st.images,tr("WALLPAPERS")),muted)
+ label(im,18,99,1,357,fmt.Sprintf("%s: %.1f MB",tr("WALLPAPERS"),float64(st.art)/1048576),ink)
+ label(im,18,118,1,357,fmt.Sprintf("%s: %.1f MB",tr("PREVIEW CACHE"),float64(st.cache)/1048576),ink)
+ free:="FREE SPACE: UNKNOWN";if st.freeKnown{free=fmt.Sprintf("%s: %.1f MB",tr("FREE SPACE"),float64(st.free)/1048576)}
  label(im,18,137,1,357,free,ink)
  for i,v:=range []string{"REFRESH CATALOG","CLEAR PREVIEW CACHE","BACK"}{y:=162+i*36;rect(im,18,y,339,31,panel);if s.settingsRow==i{outline(im,18,y,339,31,accent)};label(im,30,y+11,1,350,v,ink)}
  if s.confirm{rect(im,32,113,311,86,selected);outline(im,32,113,311,86,accent);label(im,45,132,1,330,"CLEAR DOWNLOADED PREVIEWS?",ink);label(im,45,155,1,330,"CENTRE CONFIRM / RETURN CANCEL",muted)}

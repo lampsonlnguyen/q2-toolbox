@@ -39,7 +39,9 @@ var glyphs=map[rune][7]byte{
  '%':{17,2,4,8,17,0,0},'?':{14,17,1,6,4,0,4},'!':{4,4,4,4,4,0,4},
 }
 func rect(im *image.RGBA,x,y,w,h int,c color.RGBA){draw.Draw(im,image.Rect(x,y,x+w,y+h),&image.Uniform{C:c},image.Point{},draw.Src)}
-func label(im *image.RGBA,x,y,z,limit int,s string,c color.RGBA){
+func label(im *image.RGBA,x,y,z,limit int,s string,c color.RGBA){rawLabel(im,x,y,z,limit,tr(s),c)}
+func rawLabel(im *image.RGBA,x,y,z,limit int,s string,c color.RGBA){
+ if drawLocalized(im,x,y,z,limit,s,c){return}
  for _,ch:=range strings.ToUpper(s){
   if x+5*z>limit{return}
   if ch!=' '{g,ok:=glyphs[ch];if !ok{g=glyphs['?']}
@@ -109,14 +111,14 @@ func (s *store) draw(im *image.RGBA){
  for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];y:=78+(i-start)*91;c:=panel;if i==s.index{c=selected};rect(im,18,y,339,86,c)
   if i==s.index{outline(im,18,y,339,86,accent)}
   if isVirtual(p){label(im,32,y+36,2,119,"ALL",accent);if p.ID=="@favorites"{rect(im,25,y+3,94,80,panel);label(im,32,y+36,2,119,"FAV",accent)}}else{preview(im,25,y+3,s.previews[key(p)])}
-  label(im,130,y+9,2,353,p.Title,ink)
-  count:=p.Count;if isVirtual(p){count=len(s.allImages(p.ID=="@favorites"))};label(im,130,y+32,1,353,fmt.Sprintf("%d WALLPAPERS",count),muted)
+  if isVirtual(p){label(im,130,y+9,2,353,p.Title,ink)}else{rawLabel(im,130,y+9,2,353,p.Title,ink)}
+  count:=p.Count;if isVirtual(p){count=len(s.allImages(p.ID=="@favorites"))};label(im,130,y+32,1,353,fmt.Sprintf("%d %s",count,tr("WALLPAPERS")),muted)
   action:="VIEW PACK";if installed(s.dir,p){action="INSTALLED"}else if s.hasOlder(p){action="UPDATE AVAILABLE"}
-  if isVirtual(p){label(im,130,y+57,1,353,"OPEN GALLERY",accent)}else{label(im,130,y+57,1,353,fmt.Sprintf("%s  %.1f MB",action,float64(p.Bytes)/1048576),accent)}
+  if isVirtual(p){label(im,130,y+57,1,353,"OPEN GALLERY",accent)}else{label(im,130,y+57,1,353,fmt.Sprintf("%s  %.1f MB",tr(action),float64(p.Bytes)/1048576),accent)}
  }
  if s.confirm{rect(im,44,120,287,85,selected);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",muted)}
  msg:=s.message
- if s.busy=="DOWNLOADING"{msg=fmt.Sprintf("DOWNLOADING %d%%",s.progress.Load());rect(im,18,267,339,3,panel);rect(im,18,267,339*int(s.progress.Load())/100,3,accent)}else if s.busy=="CHECKING"{msg="CHECKING CATALOG..."}
+ if s.busy=="DOWNLOADING"{msg=fmt.Sprintf("%s %d%%",tr("DOWNLOADING"),s.progress.Load());rect(im,18,267,339,3,panel);rect(im,18,267,339*int(s.progress.Load())/100,3,accent)}else if s.busy=="CHECKING"{msg="CHECKING CATALOG..."}
  label(im,18,278,1,357,msg,accent)
  label(im,18,303,1,357,"WHEEL BROWSE  CENTRE OPEN  RETURN BACK",muted)
 }
@@ -143,6 +145,7 @@ func (s *store) handle(e event,w *wheelMotion)bool{
 }
 func main(){
  applyTheme(os.Getenv("Q2_POPUP"))
+ initLanguage("/mnt/data/config.ini")
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
