@@ -51,6 +51,12 @@ func TestTabs(t *testing.T) {
 			t.Error(x, s.tab)
 		}
 	}
+	for code, tab := range map[int]int{keyPrev: 2, keyNext: 1} {
+		s := &store{}
+		if s.press(code); s.tab != tab {
+			t.Error(code, s.tab)
+		}
+	}
 }
 
 func TestBox(t *testing.T) {
