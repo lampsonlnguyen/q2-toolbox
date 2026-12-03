@@ -59,7 +59,7 @@ type store struct {
  progress atomic.Int32; results chan result
  previews map[string][]byte; failed map[string]bool
  confirm bool
- gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; touchX,touchY int; touchDown bool; cacheOrder []string
+ gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; galleryPending bool; touchX,touchY int; touchDown bool; cacheOrder []string
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
 func (s *store) rows()[]pack{if s.tab==0{return s.packs};return s.local}
@@ -162,8 +162,8 @@ func main(){
    case "CHECKING":if r.err!=nil{s.message="OFFLINE - PLAY TO RETRY"}else{s.packs=r.packs;s.clamp();s.message="CATALOG UPDATED"}
    case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if r.err!=context.Canceled{s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="PREVIEW UNAVAILABLE - PLAY TO RETRY"}}
-   case "DOWNLOADING":if r.err!=nil{if r.err==context.Canceled{s.message="CANCELLED"}else{s.message="DOWNLOAD FAILED";log.Print(r.err)}}else{s.message="PACK INSTALLED";s.local=localPacks(s.dir);if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage()}}
-   };if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
+   case "DOWNLOADING":if r.err!=nil{if r.err==context.Canceled{s.message="CANCELLED"}else{s.message="DOWNLOAD FAILED";log.Print(r.err)}}else{s.message="PACK INSTALLED";s.local=localPacks(s.dir);if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
+   };if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
   case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }
  }

@@ -9,9 +9,9 @@ The library is independent of any application. No GitHub account, API token, or 
 Download `wallpapers.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Wallpapers**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.wallpapers/` folder.
 
 - Wheel or Previous/Next: browse rows or switch tabs (side buttons switch tabs).
-- Centre: GET the selected pack; for an installed pack, asks before removal.
+- Centre opens a collection, then opens the highlighted wallpaper in a clean full-screen preview. The gallery displays six thumbnails per page. Play/Pause or the bottom action downloads or removes a pack (removal requires confirmation).
 - Tap a row to select; tap the selected row to act.
-- Play/Pause or Refresh: fetch the latest catalog; Return: cancel or exit.
+- Play/Pause or Refresh on the home screen fetches the catalog; Return backs out or cancels a download. In a full-screen preview, wheel, side buttons or horizontal swipes browse images. Centre shows the temporary name overlay. Installed collections work offline. Remote full-screen previews use 188 × 160 images scaled to the display; installed previews use native resolution. The app reads Q2_POPUP theme colors and Classic header gradients; falls back to its dark gallery theme.
 
 Ambient reads completed shared packs automatically at launch and when opening its wallpaper picker. The firmware's own native lock-screen images at the top level of `lockscreenimage/` are not scanned or modified by the downloader or Ambient. Only the managed `packs/` subtree is used; the ZIP is staged and validated before it becomes visible. Other apps can read the same managed directories without maintaining their own copy.
 
@@ -154,7 +154,7 @@ Add PNG, JPEG or WebP images to a collection folder under `packs/` (for example 
 
 Content releases use `pack-<id>-<version>` tags and do not replace the latest card app release. Versions are derived from the source fingerprint. Old released packs and previews remain available, but removed source collections disappear from the current catalog on successful publication.
 
-Individual image previews are available under `previews/<id>/<version>/manifest.json`. Manifest schema 1 contains the pack ID, version and an array of images with id, name, file, thumbnail and preview fields. Thumbnail and preview paths are relative to that manifest directory. Sizes remain 94 × 80 and 188 × 160 RGB565. The current card app uses collection covers; individual previews are published for future gallery clients.
+Individual image previews are available under `previews/<id>/<version>/manifest.json`. Manifest schema 1 contains the pack ID, version and an array of images with id, name, file, thumbnail and preview fields. Thumbnail and preview paths are relative to that manifest directory. Sizes remain 94 × 80 and 188 × 160 RGB565. The card app uses the manifest for remote collection galleries and individual previews.
 
 ## Publish a pack manually
 

@@ -98,16 +98,16 @@ func (s *store) requestGallery(){
 }
 func (s *store) closeGallery(){
  if s.cancel!=nil&&(s.busy=="IMAGE"||s.busy=="MANIFEST"){s.cancel()}
- s.gallery=nil;s.images=nil;s.full=false;s.confirm=false;s.message="";s.clamp()
+ s.galleryPending=false;s.gallery=nil;s.images=nil;s.full=false;s.confirm=false;s.message="";s.clamp()
 }
 func (s *store) moveImage(n int){
  if len(s.images)==0{return}
  if s.full{s.imageIndex=(s.imageIndex+n%len(s.images)+len(s.images))%len(s.images);s.reveal=time.Now().Add(2*time.Second)}else{s.imageIndex+=n;s.clampImage()}
 }
 func (s *store) galleryAction(){
- if s.busy=="IMAGE"||s.busy=="MANIFEST"{s.cancel();s.message="PRESS PLAY AGAIN";return}
+ if s.busy=="IMAGE"||s.busy=="MANIFEST"{s.galleryPending=true;s.cancel();return}
  if s.busy!=""{return}
- if s.galleryError&&!installed(s.dir,*s.gallery)&&len(s.images)==0{s.galleryError=false;s.failed=map[string]bool{};s.message="";s.requestGallery();return}
+ if s.galleryError&&len(s.images)==0{s.galleryError=false;s.failed=map[string]bool{};s.message=""}
  s.activate(*s.gallery)
 }
 func (s *store) handleGallery(e event,w *wheelMotion)bool{
@@ -153,7 +153,7 @@ func (s *store) drawGallery(im *image.RGBA){
  p:=*s.gallery;rect(im,0,0,375,320,bg)
  if s.full&&len(s.images)>0{
   v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)]
-  switch len(b){case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);label(im,125,205,1,370,"LOADING PREVIEW",ink)}
+  switch len(b){case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);msg:="LOADING PREVIEW";if s.failed[imageKey(p,v,true)]{msg="PREVIEW UNAVAILABLE"};label(im,105,205,1,370,msg,ink)}
   if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});label(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if !installed(s.dir,p){label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
   return
  }
