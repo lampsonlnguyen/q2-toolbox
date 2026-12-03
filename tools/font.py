@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """fonts/*.bin: the faces Q2 Pod writes with, at the sizes its pages have them: ASCII, Latin-1 and the
 ellipsis. Liberation Sans stands for the system face (the same widths), Liberation Sans Bold is Modern's
-title (SIL OFL 1.1, both) and Q2PodClassicLight-Bold.ttf, Q2 Pod's cut of TeX Gyre Heros Bold
+title (LIBERATION-LICENSE.txt, both) and Q2PodClassicLight-Bold.ttf, Q2 Pod's cut of TeX Gyre Heros Bold
 (GUST-FONT-LICENSE.txt), is Classic's. Unhinted, as the Q2 draws them, an alpha byte a pixel. Each file: the row count, then an
 advance a glyph, then each glyph's rows, 2 px wider than its advance and drawn 1 px left of it.
 Run when a size changes (needs fonts-liberation); build.sh doesn't."""
