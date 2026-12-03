@@ -59,10 +59,11 @@ type store struct {
  progress atomic.Int32; results chan result
  previews map[string][]byte; failed map[string]bool
  confirm bool
+ favorites map[string]bool
  gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; galleryPending bool; touchX,touchY int; touchDown bool; cacheOrder []string
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
-func (s *store) rows()[]pack{if s.tab==0{return s.packs};return s.local}
+func (s *store) rows()[]pack{if s.tab==0{return s.packs};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favorites"}},s.local...)}
 func (s *store) clamp(){n:=len(s.rows());if s.index>=n{s.index=n-1};if s.index<0{s.index=0}}
 func (s *store) start(kind string, fn func(context.Context)result){
  if s.busy!=""{return}
@@ -77,7 +78,7 @@ func (s *store) requestThumb(){
  if s.busy!=""||s.confirm{return}
  if s.gallery!=nil{s.requestGallery();return}
  rows:=s.rows();start:=s.index/2*2
- for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];id:=key(p);if s.previews[id]!=nil||s.failed[id]{continue}
+ for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];if isVirtual(p){continue};id:=key(p);if s.previews[id]!=nil||s.failed[id]{continue}
   s.start("PREVIEW",func(ctx context.Context)result{b,e:=thumbnail(ctx,s.c,s.cache,p);return result{id:id,thumb:b,err:e}});return
  }
 }
@@ -106,11 +107,11 @@ func (s *store) draw(im *image.RGBA){
  if len(rows)==0{label(im,23,102,1,352,"NO WALLPAPER PACKS",ink);label(im,23,121,1,352,"PLAY TO REFRESH CATALOG",muted)}
  for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];y:=78+(i-start)*91;c:=panel;if i==s.index{c=selected};rect(im,18,y,339,86,c)
   if i==s.index{outline(im,18,y,339,86,accent)}
-  preview(im,25,y+3,s.previews[key(p)])
+  if isVirtual(p){label(im,32,y+36,2,119,"ALL",accent);if p.ID=="@favorites"{rect(im,25,y+3,94,80,panel);label(im,32,y+36,2,119,"FAV",accent)}}else{preview(im,25,y+3,s.previews[key(p)])}
   label(im,130,y+9,2,353,p.Title,ink)
-  label(im,130,y+32,1,353,fmt.Sprintf("%d WALLPAPERS",p.Count),muted)
+  count:=p.Count;if isVirtual(p){count=len(s.allImages(p.ID=="@favorites"))};label(im,130,y+32,1,353,fmt.Sprintf("%d WALLPAPERS",count),muted)
   action:="VIEW PACK";if installed(s.dir,p){action="INSTALLED"}
-  label(im,130,y+57,1,353,fmt.Sprintf("%s  %.1f MB",action,float64(p.Bytes)/1048576),accent)
+  if isVirtual(p){label(im,130,y+57,1,353,"OPEN GALLERY",accent)}else{label(im,130,y+57,1,353,fmt.Sprintf("%s  %.1f MB",action,float64(p.Bytes)/1048576),accent)}
  }
  if s.confirm{rect(im,44,120,287,85,selected);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",muted)}
  msg:=s.message
@@ -149,7 +150,7 @@ func main(){
  w:=wheelMotion{units:wheelUnits("/mnt/data/config.ini")}
  im:=image.NewRGBA(image.Rect(0,0,375,320))
  timer:=time.NewTicker(150*time.Millisecond);defer timer.Stop()
- s.refresh();dirty:=true
+ s.favorites=loadFavorites(s.dir);s.refresh();dirty:=true
  for {
   if dirty{s.draw(im);if e:=scr.present(im);e!=nil{log.Print(e);return};dirty=false}
   select{

@@ -173,3 +173,7 @@ Check the artwork's associated license or attribution before redistributing it i
 ## Current status
 
 The standalone downloader, catalog, pack builder and converter are available in source. The content publishing workflow maintains the live catalog independently of app releases; support in other apps depends on their shared-folder integration.
+
+### Shared favorites
+
+My Wallpapers includes All Wallpapers and Favorites. In a downloaded full-screen preview press Play/Pause to toggle a favorite, or tap Favorite on the visible overlay. The shared file `lockscreenimage/packs/.favorites.tsv` stores one `pack-id/image-id` per line (ASCII, no version, sorted). Other clients may read it without copying artwork. Favorites survive pack updates; missing images are ignored. The store does not delete a favorite reference when a pack is removed so it can return after reinstall.

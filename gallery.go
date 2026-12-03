@@ -16,7 +16,7 @@ import (
 )
 
 const detailBytes=188*160*2
-type wallImage struct { ID string `json:"id"`; Name string `json:"name"`; File string `json:"file"`; Thumbnail string `json:"thumbnail"`; Preview string `json:"preview"` }
+type wallImage struct { Owner *pack `json:"-"`; ID string `json:"id"`; Name string `json:"name"`; File string `json:"file"`; Thumbnail string `json:"thumbnail"`; Preview string `json:"preview"` }
 type manifest struct { Schema int; ID,Version string; Images []wallImage }
 
 func parseManifest(data []byte,p pack)([]wallImage,error){
@@ -51,7 +51,7 @@ func (s *store) getManifest(ctx context.Context,p pack)([]wallImage,error){
  data:=[]byte(b.String());v,e:=parseManifest(data,p);if e!=nil{return nil,e};if e=atomicFile(path,data);e!=nil{return nil,e};return v,nil
 }
 func imageKey(p pack,v wallImage,large bool)string{
- suffix:="-thumb";if large{suffix="-large"};return "image/"+key(p)+"/"+v.ID+suffix
+ if v.Owner!=nil{p=*v.Owner};suffix:="-thumb";if large{suffix="-large"};return "image/"+key(p)+"/"+v.ID+suffix
 }
 func resizeRaw(b []byte,w,h int)[]byte{
  out:=make([]byte,w*h*2)
@@ -59,6 +59,7 @@ func resizeRaw(b []byte,w,h int)[]byte{
  return out
 }
 func (s *store) getImage(ctx context.Context,p pack,v wallImage,large bool)([]byte,error){
+ if v.Owner!=nil{p=*v.Owner}
  if installed(s.dir,p){
   raw,e:=regularBytes(filepath.Join(s.dir,key(p),v.File),imageBytes);if e!=nil{return nil,e};if large{return raw,nil}
   path:=filepath.Join(s.cache,key(p)+"-"+v.ID+"-local.rgb565");if b,e:=regularBytes(path,thumbBytes);e==nil{return b,nil}
@@ -79,6 +80,7 @@ func (s *store) cacheImage(id string,b []byte){
 }
 func (s *store) openGallery(p pack){
  s.gallery=&p;s.images=nil;s.imageIndex=0;s.full=false;s.galleryError=false;s.message="";s.confirm=false;s.failed=map[string]bool{}
+ if isVirtual(p){s.images=s.allImages(p.ID=="@favorites");return}
  if installed(s.dir,p){s.images=localImages(s.dir,p);return}
  s.requestGallery()
 }
@@ -86,7 +88,7 @@ func (s *store) clampImage(){if s.imageIndex>=len(s.images){s.imageIndex=len(s.i
 func (s *store) requestGallery(){
  if s.gallery==nil||s.busy!=""||s.confirm{return};p:=*s.gallery
  if len(s.images)==0{
-  if !s.galleryError&&!installed(s.dir,p){s.start("MANIFEST",func(ctx context.Context)result{v,e:=s.getManifest(ctx,p);return result{id:key(p),images:v,err:e}})}
+  if !isVirtual(p)&&!s.galleryError&&!installed(s.dir,p){s.start("MANIFEST",func(ctx context.Context)result{v,e:=s.getManifest(ctx,p);return result{id:key(p),images:v,err:e}})}
   return
  }
  start,end:=s.imageIndex/6*6,s.imageIndex/6*6+6
@@ -105,6 +107,7 @@ func (s *store) moveImage(n int){
  if s.full{s.imageIndex=(s.imageIndex+n%len(s.images)+len(s.images))%len(s.images);s.reveal=time.Now().Add(2*time.Second)}else{s.imageIndex+=n;s.clampImage()}
 }
 func (s *store) galleryAction(){
+ if s.gallery!=nil&&(isVirtual(*s.gallery)||s.full&&installed(s.dir,*s.gallery)){s.toggleFavorite();return}
  if s.busy=="IMAGE"||s.busy=="MANIFEST"{s.galleryPending=true;s.cancel();return}
  if s.busy!=""{return}
  if s.galleryError&&len(s.images)==0{s.galleryError=false;s.failed=map[string]bool{};s.message=""}
@@ -134,7 +137,7 @@ func (s *store) handleGallery(e event,w *wheelMotion)bool{
  if e.kind=='t'&&e.act=='d'{s.touchX=e.x;s.touchY=e.y;s.touchDown=true}
  if e.kind=='t'&&e.act=='u'&&s.touchDown{
   s.touchDown=false;dx:=e.x-s.touchX;dy:=e.y-s.touchY
-  if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else{s.reveal=time.Now().Add(2*time.Second)};return false}
+  if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else if e.y>=280&&e.x>=270&&s.localImage(){s.toggleFavorite()}else{s.reveal=time.Now().Add(2*time.Second)};return false}
   if dy>50{s.moveImage(-6);return false};if dy< -50{s.moveImage(6);return false}
   if e.y<36&&e.x<50{s.closeGallery();return false}
   if e.y>=270{s.galleryAction();return false}
@@ -154,18 +157,18 @@ func (s *store) drawGallery(im *image.RGBA){
  if s.full&&len(s.images)>0{
   v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)]
   switch len(b){case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);msg:="LOADING PREVIEW";if s.failed[imageKey(p,v,true)]{msg="PREVIEW UNAVAILABLE"};label(im,105,205,1,370,msg,ink)}
-  if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});label(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if !installed(s.dir,p){label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
+  if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});label(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if s.localImage(){hint:="PLAY: ADD FAVORITE";if s.isFavorite(v,p){hint="PLAY: REMOVE FAVORITE"};label(im,12,305,1,270,hint,color.RGBA{210,210,210,255});label(im,280,305,1,370,"FAVORITE",color.RGBA{210,210,210,255})}else{label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
   return
  }
  header(im,p.Title);label(im,12,18,1,45,"BACK",ink)
- label(im,12,43,1,363,fmt.Sprintf("%d WALLPAPERS  %.1f MB",p.Count,float64(p.Bytes)/1048576),muted)
+ label(im,12,43,1,363,s.galleryInfo(p),muted)
  start:=s.imageIndex/6*6
  for i:=start;i<start+6&&i<len(s.images);i++{v:=s.images[i];x:=12+((i-start)%3)*117;y:=62+((i-start)/3)*98
   rect(im,x,y,113,96,panel);if i==s.imageIndex{outline(im,x,y,113,96,accent)}
-  preview(im,x+9,y+3,s.previews[imageKey(p,v,false)]);label(im,x+5,y+86,1,x+109,v.Name,ink)
+  preview(im,x+9,y+3,s.previews[imageKey(p,v,false)]);label(im,x+5,y+86,1,x+109,v.Name,ink);if s.isFavorite(v,p){rect(im,x+96,y+5,12,12,accent);label(im,x+99,y+7,1,x+108,"F",bg)}
  }
- if len(s.images)==0{msg:="LOADING COLLECTION";if s.galleryError{msg="PREVIEWS UNAVAILABLE"};if installed(s.dir,p){msg="NO VALID WALLPAPERS"};label(im,30,125,1,365,msg,muted)}
- action:="DOWNLOAD PACK";if installed(s.dir,p){action="REMOVE PACK"}
+ if len(s.images)==0{msg:="LOADING COLLECTION";if s.galleryError{msg="PREVIEWS UNAVAILABLE"};if installed(s.dir,p)||isVirtual(p){msg="NO WALLPAPERS YET"};label(im,30,125,1,365,msg,muted)}
+ action:="DOWNLOAD PACK";if installed(s.dir,p){action="REMOVE PACK"};if isVirtual(p){action="TOGGLE FAVORITE"}
  rect(im,12,270,351,26,selected);label(im,24,278,1,358,action,ink)
  if s.busy=="DOWNLOADING"{rect(im,12,270,351*int(s.progress.Load())/100,26,accent);label(im,24,278,1,358,fmt.Sprintf("DOWNLOADING %d%%",s.progress.Load()),ink)}
  if s.confirm{rect(im,44,116,287,86,selected);outline(im,44,116,287,86,accent);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",ink)}
