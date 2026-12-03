@@ -113,7 +113,7 @@ func (s *store) draw(im *image.RGBA){
  }
  msg:=tr(s.message)
  if s.busy=="DOWNLOADING"{msg=s.downloading()}else if s.busy=="CHECKING"{msg=tr("Checking…")}
- sans14.text(im,viewW/2,foot,260,42,alignCentre,msg,ui.quiet)
+ sans14.text(im,viewW/2,foot,300,42,alignCentre,msg,ui.quiet)
 }
 func (s *store) downloading()string{return fmt.Sprintf("%s %d%%",tr("Downloading"),s.progress.Load())}
 func countText(n int)string{if n==1{return "1 "+tr("wallpaper")};return fmt.Sprintf("%d %s",n,tr("wallpapers"))}

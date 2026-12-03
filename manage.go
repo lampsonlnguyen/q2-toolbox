@@ -79,7 +79,7 @@ func(s *store)drawSettings(im *image.RGBA){
   if i==s.settingsRow{chosenRow(im,y,pageRow());ink=ui.pickInk}
   rowFace().text(im,rowX(),y,280,pageRow(),alignLeft,tr(v),ink)
  }
- sans14.text(im,viewW/2,settingsTop()+2*pageRow(),260,42,alignCentre,tr(s.message),ui.quiet)
+ sans14.text(im,viewW/2,settingsTop()+2*pageRow(),300,42,alignCentre,tr(s.message),ui.quiet)
  if s.confirm{prompt(im,tr("Clear Preview Cache?"),tr("Clear"),s.confirmRow)}
 }
 func pageRow()int{return byTheme(48,32)}

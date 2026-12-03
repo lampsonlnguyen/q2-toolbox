@@ -168,7 +168,7 @@ func (s *store) drawGallery(im *image.RGBA){
  p:=*s.gallery
  if s.full&&len(s.images)>0{s.drawFull(im,p);return}
  title:=p.Title;if isVirtual(p){title=tr(title)};titleBar(im,title)
- info:=s.galleryInfo(p);if s.message!=""{info=tr(s.message)};sans14.text(im,viewW/2,barHeight(),260,26,alignCentre,info,ui.quiet)
+ info:=s.galleryInfo(p);if s.message!=""{info=tr(s.message)};sans14.text(im,viewW/2,barHeight(),300,26,alignCentre,info,ui.quiet)
  start:=s.imageIndex/6*6
  for i:=start;i<start+6&&i<len(s.images);i++{
   v:=s.images[i];x:=gridX+((i-start)%3)*tileW;y:=gridTop()+((i-start)/3)*tileH;ink:=ui.ink
@@ -178,7 +178,7 @@ func (s *store) drawGallery(im *image.RGBA){
  if len(s.images)==0{msg:="Loading…";if s.galleryError{msg="No previews"};if installed(s.dir,p)||isVirtual(p){msg="No wallpapers yet"};rowFace().text(im,viewW/2,gridTop(),300,2*tileH,alignCentre,tr(msg),ui.quiet)}
  action:="Download Pack";if s.hasOlder(p)&&!installed(s.dir,p){action="Update Pack"};if installed(s.dir,p){action="Remove Pack"}
  if isVirtual(p){action="Add to Favourites";if len(s.images)>0&&s.isFavorite(s.images[s.imageIndex],p){action="Remove from Favourites"}}
- part:=0;w:=270;action=tr(action);if s.busy=="DOWNLOADING"{part=w*int(s.progress.Load())/100;action=s.downloading()}
+ part:=0;w:=300;action=tr(action);if s.busy=="DOWNLOADING"{part=w*int(s.progress.Load())/100;action=s.downloading()}
  if len(s.images)>0||!isVirtual(p){pill(im,(viewW-w)/2,actionTop(),w,36,part,s.busy!="DOWNLOADING",action)}
  if s.confirm{prompt(im,tr("Remove Pack?"),tr("Remove"),s.confirmRow)}
 }
