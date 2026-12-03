@@ -148,7 +148,15 @@ Options: `--fit crop|contain|stretch`, `--portrait`, `--pixel-art`, `--pixel-siz
 
 Run converter tests with `python3 -m unittest discover -s tools -p 'test_convert_wallpaper.py'`.
 
-## Publish a pack
+## Automatically publish collections
+
+Add PNG, JPEG or WebP images to a collection folder under `packs/` (for example `packs/World Travel/`) and push to main. The **Publish wallpaper collections** workflow builds changed collections, generates individual and cover previews, publishes immutable data-only GitHub releases and verifies their ZIP digests before committing the catalog and previews. Existing unchanged packs are reused. Folder names remain display titles; normalized IDs such as `world-travel` are used in URLs. Each collection may contain 1–24 images; names must be unique after normalization. Use the Actions workflow's manual Run workflow button to retry a failed publication. A non-fast-forward catalog push fails safely; rerun against the latest main.
+
+Content releases use `pack-<id>-<version>` tags and do not replace the latest card app release. Versions are derived from the source fingerprint. Old released packs and previews remain available, but removed source collections disappear from the current catalog on successful publication.
+
+Individual image previews are available under `previews/<id>/<version>/manifest.json`. Manifest schema 1 contains the pack ID, version and an array of images with id, name, file, thumbnail and preview fields. Thumbnail and preview paths are relative to that manifest directory. Sizes remain 94 × 80 and 188 × 160 RGB565. The current card app uses collection covers; individual previews are published for future gallery clients.
+
+## Publish a pack manually
 
 Place original PNG artwork in `packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). With Python 3 and Pillow installed, run:
 
@@ -164,4 +172,4 @@ Check the artwork's associated license or attribution before redistributing it i
 
 ## Current status
 
-The standalone downloader, catalog, pack builder and converter are available in source. The catalog is initially empty until actual packs are published; support in other apps depends on their shared-folder integration.
+The standalone downloader, catalog, pack builder and converter are available in source. The content publishing workflow maintains the live catalog independently of app releases; support in other apps depends on their shared-folder integration.
