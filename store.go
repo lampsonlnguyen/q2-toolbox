@@ -25,6 +25,9 @@ import (
 //go:embed catalog.txt
 var bundledCatalog []byte
 
+//go:embed catalog-v2.txt
+var bundledV2 []byte
+
 const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
 const releaseBase = "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
 const maxZip = 16*1024*1024
@@ -96,7 +99,7 @@ func refresh(ctx context.Context,c *http.Client,cache string)([]pack,error){
 }
 func cached(cache string)[]pack{
  f,e:=os.Open(filepath.Join(cache,"catalog.txt"));if e==nil{defer f.Close();b,err:=io.ReadAll(io.LimitReader(f,maxCatalog+1));if err==nil{if p,err:=parseCatalog(b);err==nil{return p}}}
- p,_:=parseCatalog(bundledCatalog);return p
+ if p,e:=parseCatalog(bundledV2);e==nil{return p};p,_:=parseCatalog(bundledCatalog);return p
 }
 func thumbnail(ctx context.Context,c *http.Client,cache string,p pack)([]byte,error){
  name:=p.ID+"-"+p.Version+".rgb565";path:=filepath.Join(cache,name)
