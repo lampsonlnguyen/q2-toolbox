@@ -177,3 +177,7 @@ The standalone downloader, catalog, pack builder and converter are available in 
 ### Shared favorites
 
 My Wallpapers includes All Wallpapers and Favorites. In a downloaded full-screen preview press Play/Pause to toggle a favorite, or tap Favorite on the visible overlay. The shared file `lockscreenimage/packs/.favorites.tsv` stores one `pack-id/image-id` per line (ASCII, no version, sorted). Other clients may read it without copying artwork. Favorites survive pack updates; missing images are ignored. The store does not delete a favorite reference when a pack is removed so it can return after reinstall.
+
+### Updates and storage
+
+The Updates tab lists installed collections whose advertised version differs. Installing the current version validates and commits it before retiring older managed versions of the same collection; failed downloads retain the existing pack. Old folders containing unexpected user files are preserved. Favorites are version-independent. Settings (top right) shows installed image bytes, preview-cache bytes and free SD space, with a confirmed Clear Preview Cache action that preserves catalog, favorites and all artwork. Play/Pause on the home screen refreshes the catalog.

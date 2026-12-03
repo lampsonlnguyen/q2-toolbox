@@ -139,7 +139,7 @@ func (s *store) handleGallery(e event,w *wheelMotion)bool{
   s.touchDown=false;dx:=e.x-s.touchX;dy:=e.y-s.touchY
   if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else if e.y>=280&&e.x>=270&&s.localImage(){s.toggleFavorite()}else{s.reveal=time.Now().Add(2*time.Second)};return false}
   if dy>50{s.moveImage(-6);return false};if dy< -50{s.moveImage(6);return false}
-  if e.y<36&&e.x<50{s.closeGallery();return false}
+  if e.y<36&&e.x<50{if s.busy=="DOWNLOADING"{s.cancel()}else{s.closeGallery()};return false}
   if e.y>=270{s.galleryAction();return false}
   if e.y>=62&&e.y<258&&e.x>=12&&e.x<363{
    col:=(e.x-12)/117;row:=(e.y-62)/98;i:=s.imageIndex/6*6+row*3+col
@@ -168,7 +168,7 @@ func (s *store) drawGallery(im *image.RGBA){
   preview(im,x+9,y+3,s.previews[imageKey(p,v,false)]);label(im,x+5,y+86,1,x+109,v.Name,ink);if s.isFavorite(v,p){rect(im,x+96,y+5,12,12,accent);label(im,x+99,y+7,1,x+108,"F",bg)}
  }
  if len(s.images)==0{msg:="LOADING COLLECTION";if s.galleryError{msg="PREVIEWS UNAVAILABLE"};if installed(s.dir,p)||isVirtual(p){msg="NO WALLPAPERS YET"};label(im,30,125,1,365,msg,muted)}
- action:="DOWNLOAD PACK";if installed(s.dir,p){action="REMOVE PACK"};if isVirtual(p){action="TOGGLE FAVORITE"}
+ action:="DOWNLOAD PACK";if s.hasOlder(p)&&!installed(s.dir,p){action="UPDATE PACK"};if installed(s.dir,p){action="REMOVE PACK"};if isVirtual(p){action="TOGGLE FAVORITE"}
  rect(im,12,270,351,26,selected);label(im,24,278,1,358,action,ink)
  if s.busy=="DOWNLOADING"{rect(im,12,270,351*int(s.progress.Load())/100,26,accent);label(im,24,278,1,358,fmt.Sprintf("DOWNLOADING %d%%",s.progress.Load()),ink)}
  if s.confirm{rect(im,44,116,287,86,selected);outline(im,44,116,287,86,accent);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",ink)}
