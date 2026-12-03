@@ -78,13 +78,14 @@ func TestLookAccents(t *testing.T) {
 		}
 	}
 	for ini, want := range map[string]string{ // the chosen row, its ink, and what is lit
-		"THEME=0\nMINIMAL_ACCENT=7\nLIGHT=1":       "252527 e0e0e0 383838 ffffff",
-		"THEME=2\nACCENT=0":                        "424242 ffffff d8d8d8 171717",
-		"THEME=2\nACCENT=10\nLIGHT=1":              "ffbbdd 171717 ffbbdd 171717",
-		"THEME=1":                                  "007dde ffffff 207cde ffffff",
-		"THEME=1\nCLASSIC_LIGHT_ACCENT=0\nLIGHT=1": "424242 ffffff 272727 ffffff",
-		"THEME=3\nCLASSIC_LIGHT_ACCENT=10":         "ffbbdd 171717 ffb6de 171717",
-		"THEME=0\nMINIMAL_ACCENT=1":                "e8123f ffffff e8123f ffffff",
+		"THEME=0\nMINIMAL_ACCENT=7\nLIGHT=1":        "252527 e0e0e0 383838 ffffff",
+		"THEME=2\nACCENT=0":                         "424242 ffffff d8d8d8 171717",
+		"THEME=2\nACCENT=10\nLIGHT=1":               "ffbbdd 171717 ffbbdd 171717",
+		"THEME=1":                                   "007dde ffffff 207cde ffffff",
+		"THEME=1\nCLASSIC_LIGHT_ACCENT=0\nLIGHT=1":  "424242 ffffff 272727 ffffff",
+		"THEME=3\nCLASSIC_LIGHT_ACCENT=10":          "ffbbdd 171717 ffb6de 171717",
+		"THEME=1\nCLASSIC_LIGHT_ACCENT=10\nLIGHT=1": "ffbbdd 171717 c96396 ffffff",
+		"THEME=0\nMINIMAL_ACCENT=1":                 "e8123f ffffff e8123f ffffff",
 	} {
 		l := lookOf(t, ini, "", "", noon)
 		if got := hexOf(l.pick, l.pickInk, l.on, l.onInk); got != want {

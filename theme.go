@@ -155,6 +155,9 @@ func readLook(config, card, popup string, now time.Time) look {
 	if l.on = l.pick; l.classic() || neutral(tone) {
 		l.on = l.drawn(lit)
 	}
+	if l.classic() && l.light && lit == 0xffb6de { // Pink, deeper on white
+		l.on = rgb(0xc96396)
+	}
 	if l.onInk = rgb(0xffffff); l.on.G > 160 {
 		l.onInk = rgb(0x171717)
 	}
