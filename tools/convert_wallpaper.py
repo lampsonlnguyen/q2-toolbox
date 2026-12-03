@@ -64,8 +64,10 @@ def save(im, output):
     elif output.suffix.lower() == ".rgb565":
         output.write_bytes(b"".join(struct.pack("<H", (r>>3)<<11 | (g>>2)<<5 | (b>>3))
                                     for r,g,b in im.getdata()))
+    elif output.suffix.lower() == ".rgba8888":
+        output.write_bytes(im.convert("RGBA").tobytes())
     else:
-        raise ValueError("Output must end in .png or .rgb565")
+        raise ValueError("Output must end in .png, .rgb565 or .rgba8888")
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)

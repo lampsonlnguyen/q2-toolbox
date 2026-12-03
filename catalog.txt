@@ -1,2 +1,10 @@
 AMBIENT-PACKS-1
 # Published packs only.
+anime-girls	Anime Girls	1-18b965f9f8dedc68	12	1936866	8e609ca6e827f64f7e904b5a86c471873a2c7010617c821a60be66429edabd9b	pack-anime-girls-1-18b965f9f8dedc68
+japan	Japan	1-1a9365560abb6713	4	709733	e7847e0e5c7f06f35c9ed9f1d5e987dc6070e8427beedee74b7b1ef1bbc0f0e6	pack-japan-1-1a9365560abb6713
+mountains	Mountains	1-e853d14d77c4b57a	10	1587574	9a0060ce9e8f19df2cf94491fc1a67ee4ddbf4e2f0cdacf28973994a9ad14b4c	pack-mountains-1-e853d14d77c4b57a
+night	Night	1-4193d41ead357374	10	1093378	fcce61ab0462173df2aba37ece66c75b19ca3cdb0934df5a33d96c658a715d9c	pack-night-1-4193d41ead357374
+peaceful	Peaceful	1-a7c3daca6e7afcc7	13	1616937	fecc5c1ca9df29ba00f371f9223762f05955a656ee34f8c003fb94a151755a30	pack-peaceful-1-a7c3daca6e7afcc7
+space	Space	1-8de9a9ee9beffe6f	5	539977	e6b73c6a0527b950767587d039e7f7e2d37cf4ce56b8f33837521a57959450b7	pack-space-1-8de9a9ee9beffe6f
+tropical-escape	Tropical Escape	1-45d48dd8f1fe8583	6	847283	28b5d9cada1b1518edf5e8e3c81e9a0cf0edfb42a0a7030a1f543f554065033c	pack-tropical-escape-1-45d48dd8f1fe8583
+world-travel	World Travel	1-4f90daa7cf9501ba	22	3745447	4aa0d43e2f5d3db1e7981d93296ff0704982b0e18c2ef054a7f9b0ff6ac60f44	pack-world-travel-1-4f90daa7cf9501ba

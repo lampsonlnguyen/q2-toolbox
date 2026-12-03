@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "id": "night",
+  "version": "2-eb31a2205791cda1",
+  "images": [
+    {
+      "id": "aurora-cabin",
+      "name": "Aurora Cabin",
+      "file": "night-aurora-cabin.rgba8888",
+      "thumbnail": "aurora-cabin.rgb565",
+      "preview": "aurora-cabin-detail.rgb565"
+    },
+    {
+      "id": "aurora-ice",
+      "name": "Aurora Ice",
+      "file": "night-aurora-ice.rgba8888",
+      "thumbnail": "aurora-ice.rgb565",
+      "preview": "aurora-ice-detail.rgb565"
+    },
+    {
+      "id": "aurora-lake",
+      "name": "Aurora Lake",
+      "file": "night-aurora-lake.rgba8888",
+      "thumbnail": "aurora-lake.rgb565",
+      "preview": "aurora-lake-detail.rgb565"
+    },
+    {
+      "id": "aurora-village",
+      "name": "Aurora Village",
+      "file": "night-aurora-village.rgba8888",
+      "thumbnail": "aurora-village.rgb565",
+      "preview": "aurora-village-detail.rgb565"
+    },
+    {
+      "id": "dusk-lake",
+      "name": "Dusk Lake",
+      "file": "night-dusk-lake.rgba8888",
+      "thumbnail": "dusk-lake.rgb565",
+      "preview": "dusk-lake-detail.rgb565"
+    },
+    {
+      "id": "moon-cove",
+      "name": "Moon Cove",
+      "file": "night-moon-cove.rgba8888",
+      "thumbnail": "moon-cove.rgb565",
+      "preview": "moon-cove-detail.rgb565"
+    },
+    {
+      "id": "moonlit-cabin",
+      "name": "Moonlit Cabin",
+      "file": "night-moonlit-cabin.rgba8888",
+      "thumbnail": "moonlit-cabin.rgb565",
+      "preview": "moonlit-cabin-detail.rgb565"
+    },
+    {
+      "id": "moonlit-lake",
+      "name": "Moonlit Lake",
+      "file": "night-moonlit-lake.rgba8888",
+      "thumbnail": "moonlit-lake.rgb565",
+      "preview": "moonlit-lake-detail.rgb565"
+    },
+    {
+      "id": "moonlit-shore",
+      "name": "Moonlit Shore",
+      "file": "night-moonlit-shore.rgba8888",
+      "thumbnail": "moonlit-shore.rgb565",
+      "preview": "moonlit-shore-detail.rgb565"
+    },
+    {
+      "id": "twilight-cabin",
+      "name": "Twilight Cabin",
+      "file": "night-twilight-cabin.rgba8888",
+      "thumbnail": "twilight-cabin.rgb565",
+      "preview": "twilight-cabin-detail.rgb565"
+    }
+  ]
+}

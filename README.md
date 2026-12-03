@@ -9,9 +9,9 @@ The library is independent of any application. No GitHub account, API token, or 
 Download `wallpapers.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Wallpapers**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.wallpapers/` folder.
 
 - Wheel or Previous/Next: browse rows or switch tabs (side buttons switch tabs).
-- Centre: GET the selected pack; for an installed pack, asks before removal.
+- Centre opens a collection, then opens the highlighted wallpaper in a clean full-screen preview. The gallery displays six thumbnails per page. Play/Pause or the bottom action downloads or removes a pack (removal requires confirmation).
 - Tap a row to select; tap the selected row to act.
-- Play/Pause or Refresh: fetch the latest catalog; Return: cancel or exit.
+- Play/Pause or Refresh on the home screen fetches the catalog; Return backs out or cancels a download. In a full-screen preview, wheel, side buttons or horizontal swipes browse images. Centre shows the temporary name overlay. Installed collections work offline. Remote full-screen previews use 188 × 160 images scaled to the display; installed previews use native resolution. The app reads Q2_POPUP theme colors and Classic header gradients; falls back to its dark gallery theme.
 
 Ambient reads completed shared packs automatically at launch and when opening its wallpaper picker. The firmware's own native lock-screen images at the top level of `lockscreenimage/` are not scanned or modified by the downloader or Ambient. Only the managed `packs/` subtree is used; the ZIP is staged and validated before it becomes visible. Other apps can read the same managed directories without maintaining their own copy.
 
@@ -148,7 +148,15 @@ Options: `--fit crop|contain|stretch`, `--portrait`, `--pixel-art`, `--pixel-siz
 
 Run converter tests with `python3 -m unittest discover -s tools -p 'test_convert_wallpaper.py'`.
 
-## Publish a pack
+## Automatically publish collections
+
+Add PNG, JPEG or WebP images to a collection folder under `packs/` (for example `packs/World Travel/`) and push to main. The **Publish wallpaper collections** workflow builds changed collections, generates individual and cover previews, publishes immutable data-only GitHub releases and verifies their ZIP digests before committing the catalog and previews. Existing unchanged packs are reused. Folder names remain display titles; normalized IDs such as `world-travel` are used in URLs. Each collection may contain 1–24 images; names must be unique after normalization. Use the Actions workflow's manual Run workflow button to retry a failed publication. A non-fast-forward catalog push fails safely; rerun against the latest main.
+
+Content releases use `pack-<id>-<version>` tags and do not replace the latest card app release. Versions are derived from the source fingerprint. Old released packs and previews remain available, but removed source collections disappear from the current catalog on successful publication.
+
+Individual image previews are available under `previews/<id>/<version>/manifest.json`. Manifest schema 1 contains the pack ID, version and an array of images with id, name, file, thumbnail and preview fields. Thumbnail and preview paths are relative to that manifest directory. Sizes remain 94 × 80 and 188 × 160 RGB565. The card app uses the manifest for remote collection galleries and individual previews.
+
+## Publish a pack manually
 
 Place original PNG artwork in `packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). With Python 3 and Pillow installed, run:
 
@@ -164,4 +172,20 @@ Check the artwork's associated license or attribution before redistributing it i
 
 ## Current status
 
-The standalone downloader, catalog, pack builder and converter are available in source. The catalog is initially empty until actual packs are published; support in other apps depends on their shared-folder integration.
+The standalone downloader, catalog, pack builder and converter are available in source. The content publishing workflow maintains the live catalog independently of app releases; support in other apps depends on their shared-folder integration.
+
+### Shared favorites
+
+My Wallpapers includes All Wallpapers and Favorites. In a downloaded full-screen preview press Play/Pause to toggle a favorite, or tap Favorite on the visible overlay. The shared file `lockscreenimage/packs/.favorites.tsv` stores one `pack-id/image-id` per line (ASCII, no version, sorted). Other clients may read it without copying artwork. Favorites survive pack updates; missing images are ignored. The store does not delete a favorite reference when a pack is removed so it can return after reinstall.
+
+### Updates and storage
+
+The Updates tab lists installed collections whose advertised version differs. Installing the current version validates and commits it before retiring older managed versions of the same collection; failed downloads retain the existing pack. Old folders containing unexpected user files are preserved. Favorites are version-independent. Settings (top right) shows installed image bytes, preview-cache bytes and free SD space, with a confirmed Clear Preview Cache action that preserves catalog, favorites and all artwork. Play/Pause on the home screen refreshes the catalog.
+
+### System language
+
+Wallpapers reads `[Q2POD] LANG` from `/mnt/data/config.ini` and loads exact shared label rows (`key == English`) from `/mnt/data/q2-lang-<code>.tsv`. There are no app-specific translation files. Missing labels and unsupported glyphs fall back to English. Collection and image names are content metadata and are not translated. The build generates compact bitmap glyphs from Noto Sans (Latin, Vietnamese, Greek, Cyrillic, Japanese, Korean and Chinese); source font files are not packaged. Complex script shaping is not implemented. Building locally requires Pillow, fontTools, fonts-noto-core and fonts-noto-cjk.
+
+## RGBA8888 packs (protocol v2)
+
+New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV fields. Versions begin `2-` and full images end `.rgba8888`: 375 × 320, 480,000 bytes, row-major R,G,B,A bytes, opaque alpha 255. Archive limit 16 MiB; 24 images maximum. Collection covers and individual previews stay RGB565. The old `catalog.txt` remains frozen for v1 clients. Existing installed v1 packs remain readable; installing a v2 update retires safe older versions and preserves stable favorites. Native custom lock-screen picker expects image files, not a guaranteed raw-file interface; export PNG for firmware selection. Converter accepts `.rgba8888` output.

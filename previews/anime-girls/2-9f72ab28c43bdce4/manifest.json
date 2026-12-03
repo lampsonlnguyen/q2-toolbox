@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "anime-girls",
+  "version": "2-9f72ab28c43bdce4",
+  "images": [
+    {
+      "id": "autumn-train",
+      "name": "Autumn Train",
+      "file": "anime-girls-autumn-train.rgba8888",
+      "thumbnail": "autumn-train.rgb565",
+      "preview": "autumn-train-detail.rgb565"
+    },
+    {
+      "id": "cafe-window",
+      "name": "Cafe Window",
+      "file": "anime-girls-cafe-window.rgba8888",
+      "thumbnail": "cafe-window.rgb565",
+      "preview": "cafe-window-detail.rgb565"
+    },
+    {
+      "id": "forest-fireflies",
+      "name": "Forest Fireflies",
+      "file": "anime-girls-forest-fireflies.rgba8888",
+      "thumbnail": "forest-fireflies.rgb565",
+      "preview": "forest-fireflies-detail.rgb565"
+    },
+    {
+      "id": "ice-mage",
+      "name": "Ice Mage",
+      "file": "anime-girls-ice-mage.rgba8888",
+      "thumbnail": "ice-mage.rgb565",
+      "preview": "ice-mage-detail.rgb565"
+    },
+    {
+      "id": "lantern-harpist",
+      "name": "Lantern Harpist",
+      "file": "anime-girls-lantern-harpist.rgba8888",
+      "thumbnail": "lantern-harpist.rgb565",
+      "preview": "lantern-harpist-detail.rgb565"
+    },
+    {
+      "id": "neon-rooftop",
+      "name": "Neon Rooftop",
+      "file": "anime-girls-neon-rooftop.rgba8888",
+      "thumbnail": "neon-rooftop.rgb565",
+      "preview": "neon-rooftop-detail.rgb565"
+    },
+    {
+      "id": "night-train",
+      "name": "Night Train",
+      "file": "anime-girls-night-train.rgba8888",
+      "thumbnail": "night-train.rgb565",
+      "preview": "night-train-detail.rgb565"
+    },
+    {
+      "id": "observatory",
+      "name": "Observatory",
+      "file": "anime-girls-observatory.rgba8888",
+      "thumbnail": "observatory.rgb565",
+      "preview": "observatory-detail.rgb565"
+    },
+    {
+      "id": "rose-knight",
+      "name": "Rose Knight",
+      "file": "anime-girls-rose-knight.rgba8888",
+      "thumbnail": "rose-knight.rgb565",
+      "preview": "rose-knight-detail.rgb565"
+    },
+    {
+      "id": "stargazing",
+      "name": "Stargazing",
+      "file": "anime-girls-stargazing.rgba8888",
+      "thumbnail": "stargazing.rgb565",
+      "preview": "stargazing-detail.rgb565"
+    },
+    {
+      "id": "sunrise-bakery",
+      "name": "Sunrise Bakery",
+      "file": "anime-girls-sunrise-bakery.rgba8888",
+      "thumbnail": "sunrise-bakery.rgb565",
+      "preview": "sunrise-bakery-detail.rgb565"
+    },
+    {
+      "id": "windy-hillside",
+      "name": "Windy Hillside",
+      "file": "anime-girls-windy-hillside.rgba8888",
+      "thumbnail": "windy-hillside.rgb565",
+      "preview": "windy-hillside-detail.rgb565"
+    }
+  ]
+}

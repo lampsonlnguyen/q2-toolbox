@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "id": "peaceful",
+  "version": "1-a7c3daca6e7afcc7",
+  "images": [
+    {
+      "id": "autumn-cabin",
+      "name": "Autumn Cabin",
+      "file": "peaceful-autumn-cabin.rgb565",
+      "thumbnail": "autumn-cabin.rgb565",
+      "preview": "autumn-cabin-detail.rgb565"
+    },
+    {
+      "id": "autumn-road",
+      "name": "Autumn Road",
+      "file": "peaceful-autumn-road.rgb565",
+      "thumbnail": "autumn-road.rgb565",
+      "preview": "autumn-road-detail.rgb565"
+    },
+    {
+      "id": "desert-camp",
+      "name": "Desert Camp",
+      "file": "peaceful-desert-camp.rgb565",
+      "thumbnail": "desert-camp.rgb565",
+      "preview": "desert-camp-detail.rgb565"
+    },
+    {
+      "id": "desert-dawn",
+      "name": "Desert Dawn",
+      "file": "peaceful-desert-dawn.rgb565",
+      "thumbnail": "desert-dawn.rgb565",
+      "preview": "desert-dawn-detail.rgb565"
+    },
+    {
+      "id": "forest-cabin",
+      "name": "Forest Cabin",
+      "file": "peaceful-forest-cabin.rgb565",
+      "thumbnail": "forest-cabin.rgb565",
+      "preview": "forest-cabin-detail.rgb565"
+    },
+    {
+      "id": "golden-lake",
+      "name": "Golden Lake",
+      "file": "peaceful-golden-lake.rgb565",
+      "thumbnail": "golden-lake.rgb565",
+      "preview": "golden-lake-detail.rgb565"
+    },
+    {
+      "id": "lavender-fields",
+      "name": "Lavender Fields",
+      "file": "peaceful-lavender-fields.rgb565",
+      "thumbnail": "lavender-fields.rgb565",
+      "preview": "lavender-fields-detail.rgb565"
+    },
+    {
+      "id": "mist-forest",
+      "name": "Mist Forest",
+      "file": "peaceful-mist-forest.rgb565",
+      "thumbnail": "mist-forest.rgb565",
+      "preview": "mist-forest-detail.rgb565"
+    },
+    {
+      "id": "misty-lake",
+      "name": "Misty Lake",
+      "file": "peaceful-misty-lake.rgb565",
+      "thumbnail": "misty-lake.rgb565",
+      "preview": "misty-lake-detail.rgb565"
+    },
+    {
+      "id": "rainy-cabin",
+      "name": "Rainy Cabin",
+      "file": "peaceful-rainy-cabin.rgb565",
+      "thumbnail": "rainy-cabin.rgb565",
+      "preview": "rainy-cabin-detail.rgb565"
+    },
+    {
+      "id": "sahara",
+      "name": "Sahara",
+      "file": "peaceful-sahara.rgb565",
+      "thumbnail": "sahara.rgb565",
+      "preview": "sahara-detail.rgb565"
+    },
+    {
+      "id": "sakura-lake",
+      "name": "Sakura Lake",
+      "file": "peaceful-sakura-lake.rgb565",
+      "thumbnail": "sakura-lake.rgb565",
+      "preview": "sakura-lake-detail.rgb565"
+    },
+    {
+      "id": "sunlit-meadow",
+      "name": "Sunlit Meadow",
+      "file": "peaceful-sunlit-meadow.rgb565",
+      "thumbnail": "sunlit-meadow.rgb565",
+      "preview": "sunlit-meadow-detail.rgb565"
+    }
+  ]
+}
