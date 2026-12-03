@@ -27,3 +27,24 @@ func TestThemeColors(t *testing.T){
  if bg!=(color.RGBA{255,255,255,255})||accent!=(color.RGBA{255,51,0,255}){t.Fatal("theme not applied")}
  applyTheme("classic invalid");if themeStyle!="modern"{t.Fatal("bad theme accepted")}
 }
+
+func TestUnifiedFavorites(t *testing.T){
+ root:=t.TempDir()
+ p:=pack{ID:"space",Title:"Space",Version:"1",Digest:strings.Repeat("a",64),Tag:"pack-space-1",Count:1,Bytes:100}
+ q:=p;q.ID="night";q.Title="Night"
+ for _,a:=range []pack{p,q}{
+  d:=filepath.Join(root,key(a));if e:=os.Mkdir(d,0755);e!=nil{t.Fatal(e)}
+  if e:=os.WriteFile(filepath.Join(d,".pack"),[]byte(a.Digest+"\n"+packRow(a)+"\n"),0644);e!=nil{t.Fatal(e)}
+  if e:=os.WriteFile(filepath.Join(d,a.ID+"-moon.rgb565"),make([]byte,imageBytes),0644);e!=nil{t.Fatal(e)}
+ }
+ s:=store{dir:root,cache:root,local:[]pack{p,q},favorites:map[string]bool{},previews:map[string][]byte{},failed:map[string]bool{}}
+ s.openGallery(pack{ID:"@all",Title:"All Wallpapers"})
+ if len(s.images)!=2||s.images[0].Owner==nil||s.images[1].Owner==nil{t.Fatal(s.images)}
+ if imageKey(*s.gallery,s.images[0],false)==imageKey(*s.gallery,s.images[1],false){t.Fatal("cross-pack cache collision")}
+ s.toggleFavorite()
+ if len(loadFavorites(root))!=1||!loadFavorites(root)["space/moon"]{t.Fatal("favorite not saved")}
+ s.openGallery(pack{ID:"@favorites",Title:"Favorites"})
+ if len(s.images)!=1{t.Fatal("favorites not filtered")}
+ s.full=true;s.toggleFavorite()
+ if s.full||len(s.images)!=0||len(loadFavorites(root))!=0{t.Fatal("favorite not removed")}
+}
