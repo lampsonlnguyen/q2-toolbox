@@ -9,6 +9,7 @@ func TestSharedLanguage(t *testing.T){
  languageLabels["BROWSE"]="Duyệt";if glyphFor('ệ')==nil&&tr("BROWSE")!="BROWSE"{t.Fatal("unsupported glyph fallback")}
 }
 func TestGlyphTable(t *testing.T){
- p:=filepath.Join(t.TempDir(),"ui-glyphs.bin");b:=make([]byte,8+glyphStride);copy(b,"Q2G1");binary.LittleEndian.PutUint32(b[4:],1);binary.LittleEndian.PutUint16(b[8:],0x1ec7);b[10]=8;b[31]=12
+ p:=filepath.Join(t.TempDir(),"ui-glyphs.bin");b:=make([]byte,8+glyphStride);copy(b,"Q2G2");binary.LittleEndian.PutUint32(b[4:],1);binary.LittleEndian.PutUint16(b[8:],0x1ec7);b[10]=8
  os.WriteFile(p,b,0644);old:=languageGlyphs;defer func(){languageGlyphs=old}();languageGlyphs=loadGlyphs(p);if glyphFor('ệ')==nil||glyphFor('x')!=nil{t.Fatal("glyph lookup")}
+ b[10]=17;os.WriteFile(p,b,0644);if loadGlyphs(p)!=nil{t.Fatal("too wide a glyph")}
 }

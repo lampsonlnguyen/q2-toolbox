@@ -40,7 +40,7 @@ func localImages(dir string,p pack)[]wallImage{
   name:=entry.Name();ext:=packExt(p);stem:=strings.TrimSuffix(name,ext);id:=strings.TrimPrefix(stem,p.ID+"-")
   if !strings.HasSuffix(name,ext)||!strings.HasPrefix(stem,p.ID+"-")||!token(id){continue}
   st,e:=entry.Info();if e!=nil||!st.Mode().IsRegular()||st.Size()!=int64(packImageBytes(p)){continue}
-  out=append(out,wallImage{ID:id,Name:strings.ReplaceAll(id,"-"," "),File:name,Thumbnail:id+".rgb565",Preview:id+"-detail.rgb565"})
+  out=append(out,wallImage{ID:id,Name:strings.Title(strings.ReplaceAll(id,"-"," ")),File:name,Thumbnail:id+".rgb565",Preview:id+"-detail.rgb565"})
  };return out
 }
 func (s *store) getManifest(ctx context.Context,p pack)([]wallImage,error){
@@ -114,18 +114,17 @@ func (s *store) galleryAction(){
  s.activate(*s.gallery)
 }
 func (s *store) handleGallery(e event,w *wheelMotion)bool{
+ if s.confirm{
+  if s.prompted(e,w){
+   p:=*s.gallery
+   if installed(s.dir,p){if err:=os.RemoveAll(filepath.Join(s.dir,key(p)));err!=nil{s.message="Can't be removed";return false}}
+   s.local=localPacks(s.dir);s.closeGallery();s.message="Pack removed"
+  };return false
+ }
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
-  if s.confirm{s.confirm=false;s.message="";return false}
   if s.busy=="DOWNLOADING"{s.cancel();return false}
   if s.full{s.full=false;s.reveal=time.Time{};return false}
   s.closeGallery();return false
- }
- if s.confirm{
-  if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{
-   p:=*s.gallery
-   if installed(s.dir,p){if err:=os.RemoveAll(filepath.Join(s.dir,key(p)));err!=nil{s.message="REMOVE FAILED";s.confirm=false;return false}}
-   s.local=localPacks(s.dir);s.closeGallery();s.message="PACK REMOVED"
-  };return false
  }
  if e.kind=='w'{s.moveImage(w.steps(e.code,time.Now()))}
  if e.kind=='k'&&e.act=='u'{switch e.code{
@@ -137,42 +136,51 @@ func (s *store) handleGallery(e event,w *wheelMotion)bool{
  if e.kind=='t'&&e.act=='d'{s.touchX=e.x;s.touchY=e.y;s.touchDown=true}
  if e.kind=='t'&&e.act=='u'&&s.touchDown{
   s.touchDown=false;dx:=e.x-s.touchX;dy:=e.y-s.touchY
-  if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else if e.y>=280&&e.x>=270&&s.localImage(){s.toggleFavorite()}else{s.reveal=time.Now().Add(2*time.Second)};return false}
+  if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else if e.y>=264&&e.x>=270&&s.localImage(){s.toggleFavorite()}else{s.reveal=time.Now().Add(2*time.Second)};return false}
   if dy>50{s.moveImage(-6);return false};if dy< -50{s.moveImage(6);return false}
-  if e.y<36&&e.x<50{if s.busy=="DOWNLOADING"{s.cancel()}else{s.closeGallery()};return false}
-  if e.y>=270{s.galleryAction();return false}
-  if e.y>=62&&e.y<258&&e.x>=12&&e.x<363{
-   col:=(e.x-12)/117;row:=(e.y-62)/98;i:=s.imageIndex/6*6+row*3+col
+  if e.y>=actionTop(){s.galleryAction();return false}
+  if e.y>=gridTop()&&e.y<gridTop()+2*tileH&&e.x>=gridX&&e.x<gridX+3*tileW{
+   col:=(e.x-gridX)/tileW;row:=(e.y-gridTop())/tileH;i:=s.imageIndex/6*6+row*3+col
    if i<len(s.images){s.imageIndex=i;s.full=true;s.reveal=time.Now().Add(2*time.Second)}
   }
  };return false
 }
-func outline(im *image.RGBA,x,y,w,h int,c color.RGBA){rect(im,x,y,w,2,c);rect(im,x,y+h-2,w,2,c);rect(im,x,y,2,h,c);rect(im,x+w-2,y,2,h,c)}
 func drawRaw(im *image.RGBA,x,y,w,h int,b []byte,sw,sh int){
  if len(b)!=sw*sh*2{return}
  for j:=0;j<h;j++{for i:=0;i<w;i++{v:=binary.LittleEndian.Uint16(b[2*((j*sh/h)*sw+i*sw/w):]);im.SetRGBA(x+i,y+j,color.RGBA{uint8(uint32(v>>11)*255/31),uint8(uint32(v>>5&63)*255/63),uint8(uint32(v&31)*255/31),255})}}
 }
+const(gridX=12;tileW=117;tileH=102)
+func gridTop()int{return barHeight()+26}
+func actionTop()int{return gridTop()+2*tileH+4}
+func (s *store) drawFull(im *image.RGBA,p pack){
+ v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)];rect(im,0,0,viewW,viewH,color.RGBA{A:255})
+ switch len(b){case rgbaBytes:drawRGBA(im,b);case imageBytes:drawRaw(im,0,0,viewW,viewH,b,viewW,viewH);case detailBytes:drawRaw(im,0,0,viewW,viewH,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)])}
+ switch{
+ case s.busy=="DOWNLOADING":caption(im,s.downloading())
+ case len(b)==0&&s.failed[imageKey(p,v,true)]:caption(im,tr("Can't open this photo"))
+ case len(b)==0:caption(im,tr("Loading…"))
+ case !s.reveal.IsZero():
+  caption(im,fmt.Sprintf("%d of %d  %s",s.imageIndex+1,len(s.images),v.Name))
+  if s.localImage(){heart(im,312,284,10,white);if !s.isFavorite(v,p){heart(im,312,284,8,color.RGBA{A:255})}}
+ }
+}
 func (s *store) drawGallery(im *image.RGBA){
- p:=*s.gallery;rect(im,0,0,375,320,bg)
- if s.full&&len(s.images)>0{
-  v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)]
-  switch len(b){case rgbaBytes:drawRGBA(im,b);case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);msg:="LOADING PREVIEW";if s.failed[imageKey(p,v,true)]{msg="PREVIEW UNAVAILABLE"};label(im,105,205,1,370,msg,ink)}
-  if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});rawLabel(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if s.localImage(){hint:="PLAY: ADD FAVORITE";if s.isFavorite(v,p){hint="PLAY: REMOVE FAVORITE"};label(im,12,305,1,270,hint,color.RGBA{210,210,210,255});label(im,280,305,1,370,"FAVORITE",color.RGBA{210,210,210,255})}else{label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
-  return
- }
- if isVirtual(p){header(im,p.Title)}else{headerRaw(im,p.Title)};label(im,12,18,1,45,"BACK",ink)
- label(im,12,43,1,363,s.galleryInfo(p),muted)
+ p:=*s.gallery
+ if s.full&&len(s.images)>0{s.drawFull(im,p);return}
+ title:=p.Title;if isVirtual(p){title=tr(title)};titleBar(im,title)
+ info:=s.galleryInfo(p);if s.message!=""{info=tr(s.message)};sans14.text(im,viewW/2,barHeight(),260,26,alignCentre,info,ui.quiet)
  start:=s.imageIndex/6*6
- for i:=start;i<start+6&&i<len(s.images);i++{v:=s.images[i];x:=12+((i-start)%3)*117;y:=62+((i-start)/3)*98
-  rect(im,x,y,113,96,panel);if i==s.imageIndex{outline(im,x,y,113,96,accent)}
-  preview(im,x+9,y+3,s.previews[imageKey(p,v,false)]);rawLabel(im,x+5,y+86,1,x+109,v.Name,ink);if s.isFavorite(v,p){rect(im,x+96,y+5,12,12,accent);label(im,x+99,y+7,1,x+108,"F",bg)}
+ for i:=start;i<start+6&&i<len(s.images);i++{
+  v:=s.images[i];x:=gridX+((i-start)%3)*tileW;y:=gridTop()+((i-start)/3)*tileH;ink:=ui.ink
+  if i==s.imageIndex{ink=ui.pickInk;r:=0;if ui.rounded{r=6};box(im,x+2,y,tileW-4,tileH-2,r,ui.pick)}
+  preview(im,x+12,y+4,s.previews[imageKey(p,v,false)]);sans14.text(im,x+tileW/2,y+83,tileW-12,18,alignCentre,v.Name,ink);if s.isFavorite(v,p){box(im,x+84,y+6,20,20,10,color.RGBA{A:255});heart(im,x+94,y+17,7,white)}
  }
- if len(s.images)==0{msg:="LOADING COLLECTION";if s.galleryError{msg="PREVIEWS UNAVAILABLE"};if installed(s.dir,p)||isVirtual(p){msg="NO WALLPAPERS YET"};label(im,30,125,1,365,msg,muted)}
- action:="DOWNLOAD PACK";if s.hasOlder(p)&&!installed(s.dir,p){action="UPDATE PACK"};if installed(s.dir,p){action="REMOVE PACK"};if isVirtual(p){action="TOGGLE FAVORITE"}
- rect(im,12,270,351,26,selected);label(im,24,278,1,358,action,ink)
- if s.busy=="DOWNLOADING"{rect(im,12,270,351*int(s.progress.Load())/100,26,accent);label(im,24,278,1,358,fmt.Sprintf("%s %d%%",tr("DOWNLOADING"),s.progress.Load()),ink)}
- if s.confirm{rect(im,44,116,287,86,selected);outline(im,44,116,287,86,accent);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",ink)}
- msg:=s.message;if msg==""{msg=tr("CENTRE PREVIEW")+"  "+tr("PLAY")+" "+tr(action)};label(im,12,307,1,363,msg,muted)
+ if len(s.images)==0{msg:="Loading…";if s.galleryError{msg="No previews"};if installed(s.dir,p)||isVirtual(p){msg="No wallpapers yet"};rowFace().text(im,viewW/2,gridTop(),300,2*tileH,alignCentre,tr(msg),ui.quiet)}
+ action:="Download Pack";if s.hasOlder(p)&&!installed(s.dir,p){action="Update Pack"};if installed(s.dir,p){action="Remove Pack"}
+ if isVirtual(p){action="Add to Favourites";if len(s.images)>0&&s.isFavorite(s.images[s.imageIndex],p){action="Remove from Favourites"}}
+ part:=0;w:=270;action=tr(action);if s.busy=="DOWNLOADING"{part=w*int(s.progress.Load())/100;action=s.downloading()}
+ if len(s.images)>0||!isVirtual(p){pill(im,(viewW-w)/2,actionTop(),w,36,part,s.busy!="DOWNLOADING",action)}
+ if s.confirm{prompt(im,tr("Remove Pack?"),tr("Remove"),s.confirmRow)}
 }
 
 func drawRGBA(im *image.RGBA,b []byte){if len(b)!=rgbaBytes{return};for i:=0;i<len(b);i+=4{im.Pix[i]=b[i];im.Pix[i+1]=b[i+1];im.Pix[i+2]=b[i+2];im.Pix[i+3]=255}}

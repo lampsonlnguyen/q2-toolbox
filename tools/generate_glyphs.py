@@ -16,16 +16,15 @@ RANGES = [(0x20,0x7f),(0xa0,0x250),(0x370,0x530),(0x1e00,0x2000),
           (0x2000,0x2070),(0x3000,0x3100),(0x3130,0x3190),
           (0x3400,0x4dc0),(0x4e00,0xa000),(0xac00,0xd7a4),(0xff00,0xffef)]
 
-def glyph(font,ch,h):
-    box=font.getbbox(ch,anchor="ls")
-    left,top,right,bottom=box
+def glyph(font,ch):
+    """Its advance, then 20 rows of 16 pixels, two bits each, the first in the lowest; the baseline under the 16th row."""
+    left,_,right,_=font.getbbox(ch,anchor="ls")
     x=max(0,-left)
-    baseline=min(h-bottom,max(0,h-2,-top))
     advance=min(16,max(1,math.ceil(font.getlength(ch))+x,right+x))
-    im=Image.new("L",(16,h))
-    ImageDraw.Draw(im).text((x,baseline),ch,font=font,anchor="ls",fill=255)
+    im=Image.new("L",(16,20))
+    ImageDraw.Draw(im).text((x,16),ch,font=font,anchor="ls",fill=255)
     pixels=im.load()
-    return bytes([advance])+b"".join(struct.pack("<H",sum(1<<xx for xx in range(advance) if pixels[xx,yy]>=100)) for yy in range(h))
+    return bytes([advance])+b"".join(struct.pack("<I",sum((pixels[xx,yy]*3+127)//255<<2*xx for xx in range(16))) for yy in range(20))
 
 def main():
     sources=[]
@@ -33,14 +32,14 @@ def main():
         path=FONT_ROOT/name
         with TTFont(path,fontNumber=index,lazy=True) as f:
             cmap=set(f.getBestCmap())
-        sources.append((cmap,ImageFont.truetype(str(path),10,index=index),ImageFont.truetype(str(path),16,index=index)))
+        sources.append((cmap,ImageFont.truetype(str(path),16,index=index)))
     records=[]
     for cp in sorted({cp for start,end in RANGES for cp in range(start,end)}):
-        for cmap,small,large in sources:
+        for cmap,font in sources:
             if cp in cmap:
-                records.append(struct.pack("<H",cp)+glyph(small,chr(cp),10)+glyph(large,chr(cp),16))
+                records.append(struct.pack("<H",cp)+glyph(font,chr(cp)))
                 break
-    Path(sys.argv[1]).write_bytes(b"Q2G1"+struct.pack("<I",len(records))+b"".join(records))
+    Path(sys.argv[1]).write_bytes(b"Q2G2"+struct.pack("<I",len(records))+b"".join(records))
     print(f"{len(records)} bitmap glyphs")
 if __name__=="__main__":
     main()

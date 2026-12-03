@@ -26,9 +26,9 @@ func(s *store)toggleFavorite(){
  if !s.localImage(){return}
  v:=s.images[s.imageIndex];id:=favoriteKey(*s.gallery,v);if s.favorites==nil{s.favorites=loadFavorites(s.dir)}
  previous:=s.favorites[id];if previous{delete(s.favorites,id)}else{s.favorites[id]=true}
- if e:=saveFavorites(s.dir,s.favorites);e!=nil{if previous{s.favorites[id]=true}else{delete(s.favorites,id)};s.message="FAVORITE SAVE FAILED";return}
- if previous{s.message="REMOVED FROM FAVORITES"}else{s.message="ADDED TO FAVORITES"}
+ if e:=saveFavorites(s.dir,s.favorites);e!=nil{if previous{s.favorites[id]=true}else{delete(s.favorites,id)};s.message="Could not save Favourites";return}
+ if previous{s.message="Removed from Favourites"}else{s.message="Added to Favourites"}
  if s.gallery.ID=="@favorites"&&previous{s.images=s.allImages(true);s.clampImage();if len(s.images)==0{s.full=false}}
  s.reveal=time.Now().Add(2*time.Second)
 }
-func(s *store)galleryInfo(p pack)string{if isVirtual(p){return fmt.Sprintf("%d WALLPAPERS",len(s.images))};return fmt.Sprintf("%d WALLPAPERS  %.1f MB",p.Count,float64(p.Bytes)/1048576)}
+func(s *store)galleryInfo(p pack)string{if isVirtual(p){return countText(len(s.images))};return fmt.Sprintf("%s · %.1f MB",countText(p.Count),float64(p.Bytes)/1048576)}
