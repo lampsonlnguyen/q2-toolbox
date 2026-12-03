@@ -55,12 +55,13 @@ type result struct { kind string; packs []pack; thumb []byte; id string; err err
 type store struct {
  root,dir,cache string; c *http.Client; packs []pack
  index,tab int; message string; busy string; cancel context.CancelFunc
+ local []pack; pending *pack
  progress atomic.Int32; results chan result
  previews map[string][]byte; failed map[string]bool
  confirm bool
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
-func (s *store) rows()[]pack{if s.tab==0{return s.packs};var out []pack;for _,p:=range s.packs{if installed(s.dir,p){out=append(out,p)}};return out}
+func (s *store) rows()[]pack{if s.tab==0{return s.packs};return s.local}
 func (s *store) clamp(){n:=len(s.rows());if s.index>=n{s.index=n-1};if s.index<0{s.index=0}}
 func (s *store) start(kind string, fn func(context.Context)result){
  if s.busy!=""{return}
@@ -79,17 +80,20 @@ func (s *store) requestThumb(){
  }
 }
 func (s *store) selectPack(){
- if s.busy=="PREVIEW"{s.cancel();return}
- if s.busy!=""{return}
  rows:=s.rows();if s.index>=len(rows){return}
  p:=rows[s.index]
+ if s.busy=="PREVIEW"{s.pending=&p;s.cancel();return}
+ if s.busy!=""{return}
+ s.activate(p)
+}
+func (s *store) activate(p pack){
  if installed(s.dir,p){s.confirm=true;s.message="REMOVE THIS PACK?";return}
  s.start("DOWNLOADING",func(ctx context.Context)result{e:=install(ctx,s.c,s.dir,p,func(n int){s.progress.Store(int32(n))});return result{err:e}})
 }
 func (s *store) removeSelected(){
  rows:=s.rows();if s.index>=len(rows){return};p:=rows[s.index]
  if installed(s.dir,p){if e:=os.RemoveAll(filepath.Join(s.dir,key(p)));e!=nil{s.message="REMOVE FAILED"}else{s.message="PACK REMOVED"}}
- s.confirm=false;s.clamp()
+ s.confirm=false;s.local=localPacks(s.dir);s.clamp()
 }
 func (s *store) draw(im *image.RGBA){
  rect(im,0,0,375,320,bg);label(im,18,15,2,358,"WALLPAPERS",ink)
@@ -113,7 +117,7 @@ func (s *store) draw(im *image.RGBA){
 }
 func (s *store) handle(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
-  if s.confirm{s.confirm=false;s.message="";return false};if s.busy!=""{s.cancel();s.message="CANCELLING";return false};return true
+  if s.confirm{s.confirm=false;s.message="";return false};if s.busy=="PREVIEW"{s.pending=nil;s.cancel();return true};if s.busy!=""{s.cancel();s.message="CANCELLING";return false};return true
  }
  if s.confirm{if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{s.removeSelected()};return false}
  if e.kind=='w'{s.index+=w.steps(e.code,time.Now());s.clamp()}
@@ -135,7 +139,7 @@ func main(){
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
  in,e:=listenInput("/tmp/q2-wallpapers.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
- s:=&store{root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
+ s:=&store{root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
  sig:=make(chan os.Signal,1);signal.Notify(sig,syscall.SIGTERM,syscall.SIGINT);defer signal.Stop(sig)
  w:=wheelMotion{units:wheelUnits("/mnt/data/config.ini")}
  im:=image.NewRGBA(image.Rect(0,0,375,320))
@@ -144,7 +148,7 @@ func main(){
  for {
   if dirty{s.draw(im);if e:=scr.present(im);e!=nil{log.Print(e);return};dirty=false}
   select{
-  case <-sig:if s.cancel!=nil{s.cancel()};return
+  case <-sig:if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return
   case e:=<-in.errs:log.Print(e);if s.cancel!=nil{s.cancel()};return
   case e:=<-in.events:if s.handle(e,&w){return};dirty=true
   case r:=<-s.results:
@@ -152,8 +156,8 @@ func main(){
    switch r.kind{
    case "CHECKING":if r.err!=nil{s.message="OFFLINE - PLAY TO RETRY"}else{s.packs=r.packs;s.clamp();s.message="CATALOG UPDATED"}
    case "PREVIEW":if r.err==nil{if len(s.previews)>=4{s.previews=map[string][]byte{}};s.previews[r.id]=r.thumb}else{s.failed[r.id]=true}
-   case "DOWNLOADING":if r.err!=nil{s.message="DOWNLOAD FAILED";log.Print(r.err)}else{s.message="PACK INSTALLED"}
-   };dirty=true
+   case "DOWNLOADING":if r.err!=nil{if r.err==context.Canceled{s.message="CANCELLED"}else{s.message="DOWNLOAD FAILED";log.Print(r.err)}}else{s.message="PACK INSTALLED";s.local=localPacks(s.dir)}
+   };if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.activate(p)}};dirty=true
   case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};s.requestThumb()
   }
  }

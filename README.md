@@ -4,11 +4,22 @@ A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://
 
 The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
 
+## Install the Wallpapers card app
+
+Download `wallpapers.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Wallpapers**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.wallpapers/` folder.
+
+- Wheel or Previous/Next: browse rows or switch tabs (side buttons switch tabs).
+- Centre: GET the selected pack; for an installed pack, asks before removal.
+- Tap a row to select; tap the selected row to act.
+- Play/Pause or Refresh: fetch the latest catalog; Return: cancel or exit.
+
+Ambient reads completed shared packs automatically at launch and when opening its wallpaper picker. The firmware's own native lock-screen images at the top level of `lockscreenimage/` are not scanned or modified by the downloader or Ambient. Only the managed `packs/` subtree is used; the ZIP is staged and validated before it becomes visible. Other apps can read the same managed directories without maintaining their own copy.
+
 ## Download wallpapers
 
 1. Browse [Releases](https://github.com/lampsonlnguyen/q2-wallpapers/releases) or read the [pack catalog](https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt).
 2. Download a pack's ZIP asset and extract it.
-3. Copy the desired wallpaper files into the destination documented by your card app. Each app controls its own wallpaper directory and selection UI; there is no universal Q2 wallpaper installation path.
+3. Copy the desired wallpaper files into the destination documented by your card app. Apps that support the shared library can read the managed `lockscreenimage/packs/` subtree. Other apps may still require their own destination or image format.
 
 Apps that accept PNG rather than RGB565 can use the original artwork in [packs/](packs/) or convert the downloaded files as described below. Only published packs appear in the catalog. A store integration is not required for manual downloads.
 
@@ -153,4 +164,4 @@ Check the artwork's associated license or attribution before redistributing it i
 
 ## Current status
 
-The catalog and pack builder are available. The catalog is initially empty until actual packs are published; in-app store support depends on each client application.
+The standalone downloader, catalog, pack builder and converter are available in source. The catalog is initially empty until actual packs are published; support in other apps depends on their shared-folder integration.

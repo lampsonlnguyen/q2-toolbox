@@ -8,6 +8,8 @@ import (
  "crypto/tls"
  "crypto/x509"
  "encoding/hex"
+ _ "embed"
+ "syscall"
  "errors"
  "fmt"
  "io"
@@ -19,6 +21,9 @@ import (
  "strings"
  "time"
 )
+
+//go:embed catalog.txt
+var bundledCatalog []byte
 
 const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
 const releaseBase = "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
@@ -84,8 +89,8 @@ func refresh(ctx context.Context,c *http.Client,cache string)([]pack,error){
  data:=[]byte(b.String());p,e:=parseCatalog(data);if e!=nil{return nil,e};if e=atomicFile(filepath.Join(cache,"catalog.txt"),data);e!=nil{return nil,e};return p,nil
 }
 func cached(cache string)[]pack{
- f,e:=os.Open(filepath.Join(cache,"catalog.txt"));if e!=nil{return nil};defer f.Close()
- b,e:=io.ReadAll(io.LimitReader(f,maxCatalog+1));if e!=nil{return nil};p,_:=parseCatalog(b);return p
+ f,e:=os.Open(filepath.Join(cache,"catalog.txt"));if e==nil{defer f.Close();b,err:=io.ReadAll(io.LimitReader(f,maxCatalog+1));if err==nil{if p,err:=parseCatalog(b);err==nil{return p}}}
+ p,_:=parseCatalog(bundledCatalog);return p
 }
 func thumbnail(ctx context.Context,c *http.Client,cache string,p pack)([]byte,error){
  name:=p.ID+"-"+p.Version+".rgb565";path:=filepath.Join(cache,name)
@@ -94,10 +99,23 @@ func thumbnail(ctx context.Context,c *http.Client,cache string,p pack)([]byte,er
  n,e:=fetch(ctx,c,rawBase+"previews/"+name,&b,thumbBytes,nil);if e!=nil{return nil,e};if n!=thumbBytes{return nil,errors.New("Invalid thumbnail")}
  data:=[]byte(b.String());if e=atomicFile(path,data);e!=nil{return nil,e};return data,nil
 }
+func marker(path string)([]byte,error){
+ st,e:=os.Lstat(path);if e!=nil||!st.IsDir(){return nil,errors.New("Invalid pack directory")}
+ file:=filepath.Join(path,".pack");st,e=os.Lstat(file);if e!=nil||!st.Mode().IsRegular()||st.Size()<65||st.Size()>1024{return nil,errors.New("Invalid pack marker")}
+ return os.ReadFile(file)
+}
+func packRow(p pack)string{return strings.Join([]string{p.ID,p.Title,p.Version,strconv.Itoa(p.Count),strconv.Itoa(p.Bytes),p.Digest,p.Tag},"\t")}
 func installed(dir string,p pack)bool{
- path:=filepath.Join(dir,p.ID+"-"+p.Version)
- st,e:=os.Lstat(path);if e!=nil||!st.IsDir(){return false}
- b,e:=os.ReadFile(filepath.Join(path,".pack"));return e==nil&&string(b)==p.Digest+"\n"
+ b,e:=marker(filepath.Join(dir,p.ID+"-"+p.Version));return e==nil&&strings.HasPrefix(string(b),p.Digest+"\n")
+}
+func localPacks(dir string)[]pack{
+ entries,e:=os.ReadDir(dir);if e!=nil{return nil};var out []pack
+ for _,d:=range entries{if !d.IsDir()||strings.HasPrefix(d.Name(),"."){continue}
+  b,e:=marker(filepath.Join(dir,d.Name()));if e!=nil{continue}
+  digest,row,ok:=strings.Cut(string(b),"\n");if !ok||!digestRE.MatchString(digest)||row==""{continue}
+  ps,e:=parseCatalog([]byte("AMBIENT-PACKS-1\n"+row));if e!=nil||len(ps)!=1{continue}
+  p:=ps[0];if p.Digest==digest&&p.ID+"-"+p.Version==d.Name(){out=append(out,p)}
+ };return out
 }
 func extractPack(ctx context.Context,z *zip.Reader,dir string,p pack)error{
  if len(z.File)!=p.Count{return errors.New("Unexpected file count")}
@@ -119,6 +137,8 @@ func install(ctx context.Context,c *http.Client,dir string,p pack,progress func(
  target:=filepath.Join(dir,p.ID+"-"+p.Version)
  if installed(dir,p){return nil}
  if _,e:=os.Lstat(target);!os.IsNotExist(e){return errors.New("Pack directory already exists")}
+ var space syscall.Statfs_t
+ if e:=syscall.Statfs(dir,&space);e==nil&&uint64(space.Bavail)*uint64(space.Bsize)<uint64(p.Bytes+p.Count*imageBytes+65536){return errors.New("Not enough card space")}
  stage,e:=os.MkdirTemp(dir,".stage-");if e!=nil{return e};defer os.RemoveAll(stage)
  file:=filepath.Join(stage,"download.zip");f,e:=os.OpenFile(file,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600);if e!=nil{return e}
  hash:=sha256.New()
@@ -126,7 +146,7 @@ func install(ctx context.Context,c *http.Client,dir string,p pack,progress func(
  if e!=nil{return e};if ce!=nil{return ce};if n!=p.Bytes||hex.EncodeToString(hash.Sum(nil))!=p.Digest{return errors.New("Checksum mismatch")}
  z,e:=zip.OpenReader(file);if e!=nil{return e};e=extractPack(ctx,&z.Reader,stage,p);z.Close();if e!=nil{return e}
  if e=os.Remove(file);e!=nil{return e};if e=ctx.Err();e!=nil{return e}
- if e=os.WriteFile(filepath.Join(stage,".pack"),[]byte(p.Digest+"\n"),0644);e!=nil{return e}
+ if e=os.WriteFile(filepath.Join(stage,".pack"),[]byte(p.Digest+"\n"+packRow(p)+"\n"),0644);e!=nil{return e}
  if _,e=os.Lstat(target);!os.IsNotExist(e){return errors.New("Pack directory already exists")}
  return os.Rename(stage,target)
 }
