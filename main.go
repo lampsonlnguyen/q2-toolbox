@@ -25,7 +25,7 @@ type store struct {
  local []pack; pending *pack
  progress atomic.Int32; results chan result
  previews map[string][]byte; failed map[string]bool
- confirm bool; confirmRow int
+ confirm bool; confirmRow,pressed int
  settings bool; settingsRow int; storage storageInfo; updateFrom *pack
  favorites map[string]bool
  gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; galleryPending bool; touchX,touchY int; touchDown bool; cacheOrder []string
@@ -58,16 +58,18 @@ func (s *store) selectPack(){
  s.openGallery(p)
 }
 func (s *store) activate(p pack){
- if installed(s.dir,p){s.confirm=true;s.confirmRow=0;return}
+ if installed(s.dir,p){s.ask();return}
  s.start("DOWNLOADING",func(ctx context.Context)result{e:=install(ctx,s.c,s.dir,p,func(n int){s.progress.Store(int32(n))});if e==nil{e=retireVersions(s.dir,p)};return result{err:e}})
 }
+func (s *store) ask(){s.confirm,s.confirmRow,s.pressed=true,0,-1}
 // prompted takes an event while a prompt is up; true when the act was chosen.
 func (s *store) prompted(e event,w *wheelMotion)bool{
  switch{
  case e.kind=='w':s.confirmRow=min(max(s.confirmRow+w.steps(e.code,time.Now()),0),1)
  case e.kind=='k'&&e.act=='u'&&e.code==keyReturn:s.confirm=false
  case e.kind=='k'&&e.act=='u'&&e.code==keyCentre:s.confirm=false;return s.confirmRow==1
- case e.kind=='t'&&e.act=='u':if row:=promptRow(e.x,e.y);row>=0{s.confirm=false;return row==1}
+ case e.kind=='t'&&e.act=='d':s.pressed=promptRow(e.x,e.y)
+ case e.kind=='t'&&e.act=='u':if row:=promptRow(e.x,e.y);row>=0&&row==s.pressed{s.confirm=false;return row==1}
  }
  return false
 }

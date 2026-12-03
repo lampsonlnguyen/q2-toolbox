@@ -84,7 +84,7 @@ func(s *store)drawSettings(im *image.RGBA){
 }
 func pageRow()int{return byTheme(48,32)}
 func(s *store)settingsAction(){
- switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.confirm=true;s.confirmRow=0}
+ switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.ask()}
 }
 func(s *store)clearCache(){
  _,e:=cacheFiles(s.cache,true)

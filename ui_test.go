@@ -27,10 +27,19 @@ func TestPrompt(t *testing.T) {
 		if got := promptRow(x, v.y); got != v.row {
 			t.Error(i, got)
 		}
-		s.confirm = true
+		s.ask()
+		if s.prompted(event{kind: 't', act: 'u', x: x, y: v.y}, &w) || !s.confirm {
+			t.Error("a lift with no press", i)
+		}
+		s.prompted(event{kind: 't', act: 'd', x: x, y: v.y}, &w)
 		if s.prompted(event{kind: 't', act: 'u', x: x, y: v.y}, &w) != (v.row == 1) || s.confirm != (v.row < 0) {
 			t.Error("touch", i)
 		}
+	}
+	s.ask()
+	s.prompted(event{kind: 't', act: 'd', x: x, y: top}, &w)
+	if s.prompted(event{kind: 't', act: 'u', x: x, y: top + popRow}, &w) || !s.confirm || promptRow(popX-1, top) != -1 || promptRow(popX+popW, top) != -1 {
+		t.Error("a swipe across the rows, or a touch beside them")
 	}
 }
 
