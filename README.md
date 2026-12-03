@@ -110,6 +110,33 @@ Download thumbnails only for visible entries, cache them using the pack ID and v
 
 Useful Q2 implementation references: [Q2-iPodGames](https://github.com/Carbon-66/Q2-iPodGames) for remote catalogs and C store UI, [Q2 Books](https://github.com/lampsonlnguyen/q2-books) for HTTPS and cancellable downloads, and [Emu Hub](https://github.com/lampsonlnguyen/q2-emuhub) for SHA-256 verification and staged installation. These are reference implementations, not required dependencies.
 
+## Prepare your own wallpapers
+
+Install Pillow (`python3 -m pip install Pillow`). The converter accepts ordinary image files supported by Pillow (PNG, JPEG, WebP, etc.) and writes either PNG or raw RGB565, depending on the output extension.
+
+```sh
+# Resize and center-crop to 375x320
+python3 tools/convert_wallpaper.py photo.jpg wallpaper.png
+
+# Dark bronze pixel-art effect
+python3 tools/convert_wallpaper.py space.jpg saturn.png --pixel-art --palette saturn --brightness 0.75
+
+# Custom palette, finer pixel blocks
+python3 tools/convert_wallpaper.py photo.jpg custom.png --pixel-size 2 --palette '#101010,#39465a,#839ba8,#d8e0e6'
+
+# Adaptive 16-color pixel art
+python3 tools/convert_wallpaper.py photo.jpg pixel.png --pixel-art --colors 16 --pixel-size 5
+
+# Portrait and raw RGB565 output
+python3 tools/convert_wallpaper.py photo.jpg portrait.rgb565 --portrait --fit contain
+
+python3 tools/convert_wallpaper.py --list-palettes
+```
+
+Options: `--fit crop|contain|stretch`, `--portrait`, `--pixel-art`, `--pixel-size 1–32`, `--colors 2–256`, `--palette` (named or custom), `--dither`, `--brightness`, `--saturation`, and `--background`. Palette presets include midnight, saturn, ocean, forest, sunset, astra and grayscale. Pixel art is a raster stylization (downsample, quantize, nearest-neighbor upscale), not AI redrawing. The default resize preserves colors; the original input is never overwritten.
+
+Run converter tests with `python3 -m unittest discover -s tools -p 'test_convert_wallpaper.py'`.
+
 ## Publish a pack
 
 Place original PNG artwork in `packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). With Python 3 and Pillow installed, run:
