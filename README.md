@@ -1,11 +1,129 @@
 # Q2 Wallpapers
 
-Public wallpaper packs for Q2 Ambient. The store reads `catalog.txt` from main. Packs are immutable GitHub release ZIP assets. No account or token is needed on the Q2.
+A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). These wallpapers are intended for **any Q2 card app**, including [Q2 Ambient](https://github.com/lampsonlnguyen/q2-ambient), music players, clocks, games, screensavers and other applications that support custom backgrounds.
+
+The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
+
+## Download wallpapers
+
+1. Browse [Releases](https://github.com/lampsonlnguyen/q2-wallpapers/releases) or read the [pack catalog](https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt).
+2. Download a pack's ZIP asset and extract it.
+3. Copy the desired wallpaper files into the destination documented by your card app. Each app controls its own wallpaper directory and selection UI; there is no universal Q2 wallpaper installation path.
+
+Apps that accept PNG rather than RGB565 can use the original artwork in [packs/](packs/) or convert the downloaded files as described below. Only published packs appear in the catalog. A store integration is not required for manual downloads.
+
+## Integrate the library into another card app
+
+### 1. Fetch the shared catalog
+
+```sh
+curl --fail --silent --show-error \
+  https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt \
+  -o catalog.txt
+```
+
+The catalog is UTF-8, tab-separated text. Its first line is `AMBIENT-PACKS-1` (a protocol identifier retained for compatibility, not an application restriction). Ignore blank lines and lines beginning with `#`. Each data row has seven fields:
+
+| Field | Meaning |
+| --- | --- |
+| id | Stable pack identifier |
+| title | Human-readable collection name |
+| version | Pack version |
+| count | Number of wallpapers, 1–24 |
+| bytes | Exact ZIP asset size in bytes |
+| sha256 | Lowercase SHA-256 hex digest of the ZIP |
+| tag | Immutable release tag |
+
+Construct download URLs from the catalog fields using the following fixed endpoints. The angle-bracket placeholders below are substituted by the client:
+
+| Resource | URL |
+| --- | --- |
+| Pack ZIP | `https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/<tag>/<id>.zip` |
+| Thumbnail | `https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/previews/<id>-<version>.rgb565` |
+| Detail preview | `https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/previews/<id>-<version>-detail.rgb565` |
+
+IDs, versions and tags must match ASCII `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and must not contain `..`. Do not interpret titles as paths. Cap catalog size at 64 KiB and reject invalid or duplicate entries. Cache the last valid catalog for offline use. New packs and versions can be discovered without rebuilding your app.
+
+### 2. Download and validate a pack
+
+Example for a Linux development machine (replace the example values with those from a published catalog row):
+
+```sh
+ID='your-pack-id'
+TAG='your-release-tag'
+SHA256='digest-from-catalog'
+BYTES='size-from-catalog'
+
+curl --fail --location --proto '=https' --proto-redir '=https' \
+  --max-filesize 8388608 \
+  "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/$TAG/$ID.zip" \
+  -o "$ID.zip.part"
+test "$(wc -c < "$ID.zip.part")" -eq "$BYTES" &&
+  printf '%s  %s\n' "$SHA256" "$ID.zip.part" | sha256sum -c - &&
+  mv "$ID.zip.part" "$ID.zip"
+```
+
+For on-device integration, use the Q2's existing libcurl with verified HTTPS; follow only expected GitHub HTTPS asset redirects. Stream directly to a temporary file on the SD card, enforce the 8 MiB archive limit independently of Content-Length, verify size and SHA-256, and provide cancellation and reasonable connection/stall timeouts. Do network work outside the audio/render callbacks.
+
+Before extracting, validate every ZIP entry: only flat regular files named `<id>-<image>.rgb565`, each exactly 240,000 bytes; no symlinks, absolute paths, traversal, nested archives, executables or duplicate names (including case-insensitive collisions). Verify entry count against the catalog, limit expanded data to 24 images (5,760,000 bytes), check free space and stage the entire installation before making it visible. Never overwrite user artwork. Record installed pack ID/version so updates and uninstall affect only files owned by your app.
+
+### 3. Render the images
+
+| Asset | Width × height | Exact bytes |
+| --- | --- | ---: |
+| Full wallpaper | 375 × 320 | 240,000 |
+| Store thumbnail | 94 × 80 | 15,040 |
+| Detail preview | 188 × 160 | 60,160 |
+
+All assets are raw **RGB565 little-endian**, row-major, top-left origin, two bytes per pixel, with no header or alpha channel. For a landscape canvas, pixel (x,y) begins at byte offset `2 * (y * width + x)`. Decode the channels using:
+
+```c
+unsigned v = (unsigned)data[offset] | ((unsigned)data[offset + 1] << 8);
+unsigned r = ((v >> 11) & 31) * 255 / 31;
+unsigned g = ((v >> 5) & 63) * 255 / 63;
+unsigned b = (v & 31) * 255 / 31;
+```
+
+Validate file length before accessing pixels. Apps with a native RGB565 landscape buffer may copy directly if their stride and byte order match. The Q2's physical panel is portrait (320 × 375); use your app's existing framebuffer rotation rather than assuming that the file is portrait. Scale or crop for different layouts.
+
+For apps requiring PNG, this offline Python example converts a downloaded full wallpaper using Pillow:
+
+```python
+import struct
+from pathlib import Path
+from PIL import Image
+
+raw = Path("wallpaper.rgb565").read_bytes()
+assert len(raw) == 375 * 320 * 2
+pixels = [(((v >> 11) & 31) * 255 // 31,
+           ((v >> 5) & 63) * 255 // 63,
+           (v & 31) * 255 // 31)
+          for (v,) in struct.iter_unpack("<H", raw)]
+image = Image.new("RGB", (375, 320))
+image.putdata(pixels)
+image.save("wallpaper.png")
+```
+
+### 4. Keep the store lightweight
+
+Download thumbnails only for visible entries, cache them using the pack ID and version, and validate their exact length. Use a placeholder while unavailable. Load full-resolution images only for playback or preview when necessary. Refresh the catalog when the user opens the store or explicitly requests it, not continuously in the background.
+
+Useful Q2 implementation references: [Q2-iPodGames](https://github.com/Carbon-66/Q2-iPodGames) for remote catalogs and C store UI, [Q2 Books](https://github.com/lampsonlnguyen/q2-books) for HTTPS and cancellable downloads, and [Emu Hub](https://github.com/lampsonlnguyen/q2-emuhub) for SHA-256 verification and staged installation. These are reference implementations, not required dependencies.
 
 ## Publish a pack
 
-Place original PNG artwork in `packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). Run `python3 tools/build_pack.py <id> <version> "Pack title" <release-tag>` with Pillow installed. The script creates a ZIP of 375x320 little-endian RGB565 images in dist, generates versioned 94x80 and 188x160 previews, and prints a TSV catalog row. Upload the ZIP to the specified GitHub release, then commit previews and the catalog row to main. Never change an existing release asset: use a new version and tag.
+Place original PNG artwork in `packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). With Python 3 and Pillow installed, run:
 
-Catalog columns: id, title, version, count, bytes, SHA-256, release tag. First line: AMBIENT-PACKS-1. The store can cache the catalog and previews for offline browsing. No packs are listed until their assets have been published.
+```sh
+python3 tools/build_pack.py <id> <version> "Pack title" <release-tag>
+```
 
-Artwork is converted offline, so the Q2 does not need to decode or resize images to browse or install.
+The script creates `dist/<id>.zip` of 375 × 320 RGB565 images, generates both versioned previews, and prints a catalog row. The first PNG in sorted filename order supplies the previews. Upload the ZIP to the specified GitHub release, then commit the previews and catalog row to main. Never change an existing release asset; use a new version and tag. Artwork is converted offline, so clients do not need PNG decoding or resizing to browse or install.
+
+## Artwork rights
+
+Check the artwork's associated license or attribution before redistributing it in another app or bundle. Public repository access alone does not establish a license for every image. Contributors should provide the source, author and redistribution terms for their artwork.
+
+## Current status
+
+The catalog and pack builder are available. The catalog is initially empty until actual packs are published; in-app store support depends on each client application.
