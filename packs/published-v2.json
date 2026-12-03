@@ -24,6 +24,36 @@
     "row": "peaceful\tPeaceful\t2-19f6fbaa5ee016dd\t13\t3982307\tf5d2988ea2420841529c4d11609eaa391bea84e8713eaeaddfdc56710d7221b7\tpack-peaceful-2-19f6fbaa5ee016dd",
     "title": "Peaceful"
   },
+  "pixel-cozy-nights": {
+    "fingerprint": "ead8ea95b6d0c6b03017fc30dff9d06a8a7a6a895ec696f02fc77aacd9595350",
+    "row": "pixel-cozy-nights\tPixel Cozy Nights\t2-ead8ea95b6d0c6b0\t10\t185296\tba67748d23c3c8786e2e85cba2e5628073b39a2af8951fdc132c7d63d3acdf0c\tpack-pixel-cozy-nights-2-ead8ea95b6d0c6b0",
+    "title": "Pixel Cozy Nights"
+  },
+  "pixel-japan": {
+    "fingerprint": "490efc74663fdff43216f20e74372aaceff25711df0a9e543bfad6fa9d6b14b4",
+    "row": "pixel-japan\tPixel Japan\t2-490efc74663fdff4\t6\t1508420\ta9620ed1ad0d6c0376a2bbf45754ce2d3a03427fa95d0913de24d52e216eaebf\tpack-pixel-japan-2-490efc74663fdff4",
+    "title": "Pixel Japan"
+  },
+  "pixel-mountains": {
+    "fingerprint": "b3478f9f139d4ff718ff6bc6e86e619f9a4cea2dc87f941786f024f9dfdb3687",
+    "row": "pixel-mountains\tPixel Mountains\t2-b3478f9f139d4ff7\t10\t562904\tf961dc5d931cb8bdb3aa1c75e6401e0b817e74f001526ae4b1c4efaf590eb949\tpack-pixel-mountains-2-b3478f9f139d4ff7",
+    "title": "Pixel Mountains"
+  },
+  "pixel-nature": {
+    "fingerprint": "6e10066bd8a706c0745d61f7c96e2f0b780d509bdaa997916430e1dd6683f05b",
+    "row": "pixel-nature\tPixel Nature\t2-6e10066bd8a706c0\t12\t925107\t4d03bf6ee5f4eaffa5f6ad5951eb3ea89c3d9d2c005c98057fbb1227384f3aa3\tpack-pixel-nature-2-6e10066bd8a706c0",
+    "title": "Pixel Nature"
+  },
+  "pixel-space": {
+    "fingerprint": "dccb0cc8394dc889078bf4ef553ccd9d6a84968c53eac183fea362ef81824cd0",
+    "row": "pixel-space\tPixel Space\t2-dccb0cc8394dc889\t3\t69367\tb43d26a52bafef0169a0872c5046bd8ca966141f2bbc35dd30ccdc16265d0321\tpack-pixel-space-2-dccb0cc8394dc889",
+    "title": "Pixel Space"
+  },
+  "pixel-world-travel": {
+    "fingerprint": "e5c645fee4da476e89bfb26ce2fc6c2a667d56c0e53888b718b358c68a31699e",
+    "row": "pixel-world-travel\tPixel World Travel\t2-e5c645fee4da476e\t16\t4831852\t289a5497aa4a4cfb9e6bd759592f0c95530b37505803aed474a5420e6c32d069\tpack-pixel-world-travel-2-e5c645fee4da476e",
+    "title": "Pixel World Travel"
+  },
   "space": {
     "fingerprint": "ffe59b6c8c911e390dc75ced39cada9804e7ade84edf4563288ceb623ae5800f",
     "row": "space\tSpace\t2-ffe59b6c8c911e39\t5\t1437826\td629c7a04101a920f442cc4db823651034511fa77d2dc2ec45b5f2860b9ffa7b\tpack-space-2-ffe59b6c8c911e39",

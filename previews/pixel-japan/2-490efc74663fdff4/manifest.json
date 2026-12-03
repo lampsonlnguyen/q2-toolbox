@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "pixel-japan",
+  "version": "2-490efc74663fdff4",
+  "images": [
+    {
+      "id": "fuji-garden",
+      "name": "Fuji Garden",
+      "file": "pixel-japan-fuji-garden.rgba8888",
+      "thumbnail": "fuji-garden.rgb565",
+      "preview": "fuji-garden-detail.rgb565"
+    },
+    {
+      "id": "fuji-torii",
+      "name": "Fuji Torii",
+      "file": "pixel-japan-fuji-torii.rgba8888",
+      "thumbnail": "fuji-torii.rgb565",
+      "preview": "fuji-torii-detail.rgb565"
+    },
+    {
+      "id": "fuji",
+      "name": "Fuji",
+      "file": "pixel-japan-fuji.rgba8888",
+      "thumbnail": "fuji.rgb565",
+      "preview": "fuji-detail.rgb565"
+    },
+    {
+      "id": "rainy-tokyo",
+      "name": "Rainy Tokyo",
+      "file": "pixel-japan-rainy-tokyo.rgba8888",
+      "thumbnail": "rainy-tokyo.rgb565",
+      "preview": "rainy-tokyo-detail.rgb565"
+    },
+    {
+      "id": "sakura-fuji",
+      "name": "Sakura Fuji",
+      "file": "pixel-japan-sakura-fuji.rgba8888",
+      "thumbnail": "sakura-fuji.rgb565",
+      "preview": "sakura-fuji-detail.rgb565"
+    },
+    {
+      "id": "sakura-lake",
+      "name": "Sakura Lake",
+      "file": "pixel-japan-sakura-lake.rgba8888",
+      "thumbnail": "sakura-lake.rgb565",
+      "preview": "sakura-lake-detail.rgb565"
+    }
+  ]
+}

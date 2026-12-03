@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "pixel-space",
+  "version": "2-dccb0cc8394dc889",
+  "images": [
+    {
+      "id": "astronaut",
+      "name": "Astronaut",
+      "file": "pixel-space-astronaut.rgba8888",
+      "thumbnail": "astronaut.rgb565",
+      "preview": "astronaut-detail.rgb565"
+    },
+    {
+      "id": "purple-galaxy",
+      "name": "Purple Galaxy",
+      "file": "pixel-space-purple-galaxy.rgba8888",
+      "thumbnail": "purple-galaxy.rgb565",
+      "preview": "purple-galaxy-detail.rgb565"
+    },
+    {
+      "id": "stargazer",
+      "name": "Stargazer",
+      "file": "pixel-space-stargazer.rgba8888",
+      "thumbnail": "stargazer.rgb565",
+      "preview": "stargazer-detail.rgb565"
+    }
+  ]
+}

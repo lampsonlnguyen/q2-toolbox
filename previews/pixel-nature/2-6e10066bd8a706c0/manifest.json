@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "pixel-nature",
+  "version": "2-6e10066bd8a706c0",
+  "images": [
+    {
+      "id": "autumn-road",
+      "name": "Autumn Road",
+      "file": "pixel-nature-autumn-road.rgba8888",
+      "thumbnail": "autumn-road.rgb565",
+      "preview": "autumn-road-detail.rgb565"
+    },
+    {
+      "id": "bungalows",
+      "name": "Bungalows",
+      "file": "pixel-nature-bungalows.rgba8888",
+      "thumbnail": "bungalows.rgb565",
+      "preview": "bungalows-detail.rgb565"
+    },
+    {
+      "id": "coral-reef",
+      "name": "Coral Reef",
+      "file": "pixel-nature-coral-reef.rgba8888",
+      "thumbnail": "coral-reef.rgb565",
+      "preview": "coral-reef-detail.rgb565"
+    },
+    {
+      "id": "desert-camp",
+      "name": "Desert Camp",
+      "file": "pixel-nature-desert-camp.rgba8888",
+      "thumbnail": "desert-camp.rgb565",
+      "preview": "desert-camp-detail.rgb565"
+    },
+    {
+      "id": "desert-dawn",
+      "name": "Desert Dawn",
+      "file": "pixel-nature-desert-dawn.rgba8888",
+      "thumbnail": "desert-dawn.rgb565",
+      "preview": "desert-dawn-detail.rgb565"
+    },
+    {
+      "id": "golden-lake",
+      "name": "Golden Lake",
+      "file": "pixel-nature-golden-lake.rgba8888",
+      "thumbnail": "golden-lake.rgb565",
+      "preview": "golden-lake-detail.rgb565"
+    },
+    {
+      "id": "jungle-falls",
+      "name": "Jungle Falls",
+      "file": "pixel-nature-jungle-falls.rgba8888",
+      "thumbnail": "jungle-falls.rgb565",
+      "preview": "jungle-falls-detail.rgb565"
+    },
+    {
+      "id": "overwater-bungalows",
+      "name": "Overwater Bungalows",
+      "file": "pixel-nature-overwater-bungalows.rgba8888",
+      "thumbnail": "overwater-bungalows.rgb565",
+      "preview": "overwater-bungalows-detail.rgb565"
+    },
+    {
+      "id": "rice-terraces",
+      "name": "Rice Terraces",
+      "file": "pixel-nature-rice-terraces.rgba8888",
+      "thumbnail": "rice-terraces.rgb565",
+      "preview": "rice-terraces-detail.rgb565"
+    },
+    {
+      "id": "sahara",
+      "name": "Sahara",
+      "file": "pixel-nature-sahara.rgba8888",
+      "thumbnail": "sahara.rgb565",
+      "preview": "sahara-detail.rgb565"
+    },
+    {
+      "id": "sunlit-meadow",
+      "name": "Sunlit Meadow",
+      "file": "pixel-nature-sunlit-meadow.rgba8888",
+      "thumbnail": "sunlit-meadow.rgb565",
+      "preview": "sunlit-meadow-detail.rgb565"
+    },
+    {
+      "id": "tropical-sunset",
+      "name": "Tropical Sunset",
+      "file": "pixel-nature-tropical-sunset.rgba8888",
+      "thumbnail": "tropical-sunset.rgb565",
+      "preview": "tropical-sunset-detail.rgb565"
+    }
+  ]
+}

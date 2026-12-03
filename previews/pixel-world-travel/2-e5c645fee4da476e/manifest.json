@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "id": "pixel-world-travel",
+  "version": "2-e5c645fee4da476e",
+  "images": [
+    {
+      "id": "cappadocia",
+      "name": "Cappadocia",
+      "file": "pixel-world-travel-cappadocia.rgba8888",
+      "thumbnail": "cappadocia.rgb565",
+      "preview": "cappadocia-detail.rgb565"
+    },
+    {
+      "id": "eiffel-tower",
+      "name": "Eiffel Tower",
+      "file": "pixel-world-travel-eiffel-tower.rgba8888",
+      "thumbnail": "eiffel-tower.rgb565",
+      "preview": "eiffel-tower-detail.rgb565"
+    },
+    {
+      "id": "giza",
+      "name": "Giza",
+      "file": "pixel-world-travel-giza.rgba8888",
+      "thumbnail": "giza.rgb565",
+      "preview": "giza-detail.rgb565"
+    },
+    {
+      "id": "gold-temple",
+      "name": "Gold Temple",
+      "file": "pixel-world-travel-gold-temple.rgba8888",
+      "thumbnail": "gold-temple.rgb565",
+      "preview": "gold-temple-detail.rgb565"
+    },
+    {
+      "id": "gondola",
+      "name": "Gondola",
+      "file": "pixel-world-travel-gondola.rgba8888",
+      "thumbnail": "gondola.rgb565",
+      "preview": "gondola-detail.rgb565"
+    },
+    {
+      "id": "hoi-an",
+      "name": "Hoi An",
+      "file": "pixel-world-travel-hoi-an.rgba8888",
+      "thumbnail": "hoi-an.rgb565",
+      "preview": "hoi-an-detail.rgb565"
+    },
+    {
+      "id": "manhattan",
+      "name": "Manhattan",
+      "file": "pixel-world-travel-manhattan.rgba8888",
+      "thumbnail": "manhattan.rgb565",
+      "preview": "manhattan-detail.rgb565"
+    },
+    {
+      "id": "moroccan-arch",
+      "name": "Moroccan Arch",
+      "file": "pixel-world-travel-moroccan-arch.rgba8888",
+      "thumbnail": "moroccan-arch.rgb565",
+      "preview": "moroccan-arch-detail.rgb565"
+    },
+    {
+      "id": "new-york",
+      "name": "New York",
+      "file": "pixel-world-travel-new-york.rgba8888",
+      "thumbnail": "new-york.rgb565",
+      "preview": "new-york-detail.rgb565"
+    },
+    {
+      "id": "petra",
+      "name": "Petra",
+      "file": "pixel-world-travel-petra.rgba8888",
+      "thumbnail": "petra.rgb565",
+      "preview": "petra-detail.rgb565"
+    },
+    {
+      "id": "santorini-dusk",
+      "name": "Santorini Dusk",
+      "file": "pixel-world-travel-santorini-dusk.rgba8888",
+      "thumbnail": "santorini-dusk.rgb565",
+      "preview": "santorini-dusk-detail.rgb565"
+    },
+    {
+      "id": "santorini-village",
+      "name": "Santorini Village",
+      "file": "pixel-world-travel-santorini-village.rgba8888",
+      "thumbnail": "santorini-village.rgb565",
+      "preview": "santorini-village-detail.rgb565"
+    },
+    {
+      "id": "sigiriya",
+      "name": "Sigiriya",
+      "file": "pixel-world-travel-sigiriya.rgba8888",
+      "thumbnail": "sigiriya.rgb565",
+      "preview": "sigiriya-detail.rgb565"
+    },
+    {
+      "id": "taj-mahal",
+      "name": "Taj Mahal",
+      "file": "pixel-world-travel-taj-mahal.rgba8888",
+      "thumbnail": "taj-mahal.rgb565",
+      "preview": "taj-mahal-detail.rgb565"
+    },
+    {
+      "id": "venetian-reflections",
+      "name": "Venetian Reflections",
+      "file": "pixel-world-travel-venetian-reflections.rgba8888",
+      "thumbnail": "venetian-reflections.rgb565",
+      "preview": "venetian-reflections-detail.rgb565"
+    },
+    {
+      "id": "venice-canal",
+      "name": "Venice Canal",
+      "file": "pixel-world-travel-venice-canal.rgba8888",
+      "thumbnail": "venice-canal.rgb565",
+      "preview": "venice-canal-detail.rgb565"
+    }
+  ]
+}
