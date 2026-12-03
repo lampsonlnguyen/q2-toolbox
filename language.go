@@ -8,6 +8,7 @@ import (
  "regexp"
  "strings"
  "unicode"
+ "unicode/utf8"
 )
 
 var languageLabels=map[string]string{}
@@ -50,7 +51,9 @@ func initLanguage(config string){
 }
 func tr(s string)string{
  if t,ok:=languageLabels[strings.ToUpper(s)];ok{
-  for _,ch:=range t{if ch<32||ch>126&&glyphFor(ch)==nil{return s}}
+  for _,ch:=range t{if faceIndex(ch)<0&&glyphFor(ch)==nil{return s}}
+  // the firmware has some of these words in capitals alone, as a button's
+  if t==strings.ToUpper(t)&&s!=strings.ToUpper(s){_,n:=utf8.DecodeRuneInString(t);t=t[:n]+strings.ToLower(t[n:])}
   return t
  };return s
 }
