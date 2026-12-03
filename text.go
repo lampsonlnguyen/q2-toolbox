@@ -68,7 +68,7 @@ type glyph struct {
 }
 
 // shape is s's glyphs, with how many rows and pixels wide they are: those that fit in w, then an
-// ellipsis, when not all do. A letter with no glyph anywhere is left out.
+// ellipsis, when not all do. A letter with no glyph is left out.
 func (f *face) shape(s string, w int) (gs []glyph, rows, width int) {
 	script := false
 	for _, r := range s {
@@ -78,13 +78,18 @@ func (f *face) shape(s string, w int) (gs []glyph, rows, width int) {
 	if script {
 		rows = glyphRows
 	}
-	for _, r := range s + "…" {
-		if i := faceIndex(r); script {
-			gs = scriptGlyph(gs, r)
-		} else if i >= 0 {
+	add := func(gs []glyph, r rune) []glyph {
+		if script {
+			return scriptGlyph(gs, r)
+		}
+		if i := faceIndex(r); i >= 0 {
 			n := f.adv[i] + 2
 			gs = append(gs, glyph{1, n, f.adv[i], f.px[f.off[i] : f.off[i]+n*f.h]})
 		}
+		return gs
+	}
+	for _, r := range s {
+		gs = add(gs, r)
 	}
 	all := func() int {
 		width = -f.track
@@ -93,12 +98,15 @@ func (f *face) shape(s string, w int) (gs []glyph, rows, width int) {
 		}
 		return max(width, 0)
 	}
-	dots := gs[len(gs)-1]
-	if gs = gs[:len(gs)-1]; all() > w {
-		for len(gs) > 0 && all()+f.track+dots.advance > w {
+	if all() > w {
+		dots := add(nil, '…')
+		for _, g := range dots {
+			w -= f.track + g.advance
+		}
+		for len(gs) > 0 && all() > w {
 			gs = gs[:len(gs)-1]
 		}
-		gs = append(gs, dots)
+		gs = append(gs, dots...)
 	}
 	return gs, rows, all()
 }

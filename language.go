@@ -13,7 +13,7 @@ import (
 
 var languageLabels=map[string]string{}
 var languageGlyphs []byte
-const glyphRows=20 // of 16 pixels, two bits each
+const glyphRows=21 // of 16 pixels, two bits each
 const glyphStride=3+4*glyphRows
 var langCode=regexp.MustCompile("^[A-Za-z_]{2,11}$")
 

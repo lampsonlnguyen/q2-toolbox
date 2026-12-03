@@ -17,14 +17,15 @@ RANGES = [(0x20,0x7f),(0xa0,0x250),(0x370,0x530),(0x1e00,0x2000),
           (0x3400,0x4dc0),(0x4e00,0xa000),(0xac00,0xd7a4),(0xff00,0xffef)]
 
 def glyph(font,ch):
-    """Its advance, then 20 rows of 16 pixels, two bits each, the first in the lowest; the baseline under the 16th row."""
+    """Its advance, then 21 rows of 16 pixels, two bits each, the first in the lowest; the baseline under the 17th row,
+    for Vietnamese capitals' two marks."""
     left,_,right,_=font.getbbox(ch,anchor="ls")
     x=max(0,-left)
     advance=min(16,max(1,math.ceil(font.getlength(ch))+x,right+x))
-    im=Image.new("L",(16,20))
-    ImageDraw.Draw(im).text((x,16),ch,font=font,anchor="ls",fill=255)
+    im=Image.new("L",(16,21))
+    ImageDraw.Draw(im).text((x,17),ch,font=font,anchor="ls",fill=255)
     pixels=im.load()
-    return bytes([advance])+b"".join(struct.pack("<I",sum((pixels[xx,yy]*3+127)//255<<2*xx for xx in range(16))) for yy in range(20))
+    return bytes([advance])+b"".join(struct.pack("<I",sum((pixels[xx,yy]*3+127)//255<<2*xx for xx in range(16))) for yy in range(21))
 
 def main():
     sources=[]

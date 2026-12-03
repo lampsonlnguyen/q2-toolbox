@@ -74,6 +74,10 @@ func TestTextScripts(t *testing.T) {
 	if gs, _, w := sans17.shape("x中x中", 40); len(gs) != 3 || w != 36 {
 		t.Error("cut", len(gs), w)
 	}
+	languageGlyphs = languageGlyphs[2*glyphStride:] // no ellipsis in it
+	if gs, _, w := sans17.shape("中中中\xff", 30); len(gs) != 2 || w != 24 {
+		t.Error("no ellipsis", len(gs), w)
+	}
 	languageGlyphs = nil
 	if _, rows, w := sans17.shape("x中", 99); rows != sans17.h || w != sans17.width("x") {
 		t.Error("no set")
