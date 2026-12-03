@@ -127,10 +127,10 @@ func pill(im *image.RGBA, x, y, w, h, part int, mark bool, s string) {
 	}
 }
 
-// caption is the firmware's photo viewer's: white on a dark band over the picture's foot.
-func caption(im *image.RGBA, s string) {
+// caption is the firmware's photo viewer's: white on a dark band over the picture's foot, w left for s.
+func caption(im *image.RGBA, s string, w int) {
 	box(im, 36, 264, viewW-72, 36, 8, color.RGBA{A: 0xb3})
-	sans17.text(im, 48, 264, viewW-136, 36, alignLeft, s, white)
+	sans17.text(im, 48, 264, w, 36, alignLeft, s, white)
 }
 
 const (

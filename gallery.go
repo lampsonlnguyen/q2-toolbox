@@ -156,11 +156,11 @@ func (s *store) drawFull(im *image.RGBA,p pack){
  v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)];rect(im,0,0,viewW,viewH,color.RGBA{A:255})
  switch len(b){case rgbaBytes:drawRGBA(im,b);case imageBytes:drawRaw(im,0,0,viewW,viewH,b,viewW,viewH);case detailBytes:drawRaw(im,0,0,viewW,viewH,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)])}
  switch{
- case s.busy=="DOWNLOADING":caption(im,s.downloading())
- case len(b)==0&&s.failed[imageKey(p,v,true)]:caption(im,tr("Can't open this photo"))
- case len(b)==0:caption(im,tr("Loading…"))
+ case s.busy=="DOWNLOADING":caption(im,s.downloading(),283)
+ case len(b)==0&&s.failed[imageKey(p,v,true)]:caption(im,tr("Can't open this photo"),283)
+ case len(b)==0:caption(im,tr("Loading…"),283)
  case !s.reveal.IsZero():
-  caption(im,fmt.Sprintf("%d of %d  %s",s.imageIndex+1,len(s.images),v.Name))
+  caption(im,fmt.Sprintf("%d of %d  %s",s.imageIndex+1,len(s.images),v.Name),239)
   if s.localImage(){heart(im,312,284,10,white);if !s.isFavorite(v,p){heart(im,312,284,8,color.RGBA{A:255})}}
  }
 }

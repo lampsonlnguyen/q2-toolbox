@@ -100,15 +100,15 @@ func (s *store) draw(im *image.RGBA){
  for i:=start;i<len(rows)&&i<start+2;i++{
   p:=rows[i];y:=rowsTop()+(i-start)*rowHeight;ink,quiet:=ui.ink,ui.quiet
   if i==s.index{chosenRow(im,y,rowHeight);ink,quiet=ui.pickInk,ui.pickInk}
-  title,count,state:=p.Title,p.Count,fmt.Sprintf("%.1f MB",float64(p.Bytes)/1048576)
+  title,info,state:=p.Title,s.galleryInfo(p),""
   switch{
-  case isVirtual(p):title,count,state=tr(p.Title),len(s.allImages(p.ID=="@favorites")),"";drawCollection(im,28,y+8,p)
-  case installed(s.dir,p):state=tr("Installed")+" · "+state
-  case s.hasOlder(p):state=tr("Update")+" · "+state
+  case isVirtual(p):title,info=tr(p.Title),countText(len(s.allImages(p.ID=="@favorites")));drawCollection(im,28,y+8,p)
+  case installed(s.dir,p):state=tr("Installed")
+  case s.hasOlder(p):state=tr("Update")
   }
   if !isVirtual(p){preview(im,28,y+8,s.previews[key(p)])}
   nameFace().text(im,138,y+10,174,28,alignLeft,title,ink)
-  sans14.text(im,138,y+40,174,20,alignLeft,countText(count),quiet)
+  sans14.text(im,138,y+40,174,20,alignLeft,info,quiet)
   sans14.text(im,138,y+62,174,20,alignLeft,state,quiet)
   chevron(im,y+rowHeight/2,i==s.index,ink)
  }
