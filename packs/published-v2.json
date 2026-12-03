@@ -4,6 +4,11 @@
     "row": "anime-girls\tAnime Girls\t2-9f72ab28c43bdce4\t12\t4282923\t81d2e700a5ab956b8d25ff51b5dca28d795ebdf1fe703bac4939b7ab9550df48\tpack-anime-girls-2-9f72ab28c43bdce4",
     "title": "Anime Girls"
   },
+  "buddies": {
+    "fingerprint": "52ff9e06da3dbe9cada3bc05cb836e656cc58c8cc85bdb05ea25586e07ba7f0c",
+    "row": "buddies\tBuddies\t2-52ff9e06da3dbe9c\t9\t3002738\t831345c41ec1b93b4de00cda8c9a651751984ca23de9ed66ea7b28a74ad347f4\tpack-buddies-2-52ff9e06da3dbe9c",
+    "title": "Buddies"
+  },
   "japan": {
     "fingerprint": "0de4e64e3ea7b2f8db3d80ca1735bb74c12d82381bf8e0dd9eda7c79e0283bd6",
     "row": "japan\tJapan\t2-0de4e64e3ea7b2f8\t4\t1482327\t1d4ee2d131b004fe4cadbd736a72d0608bd4fb5dca5d193a2ff0d12c2babbeac\tpack-japan-2-0de4e64e3ea7b2f8",
