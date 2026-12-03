@@ -185,3 +185,7 @@ The Updates tab lists installed collections whose advertised version differs. In
 ### System language
 
 Wallpapers reads `[Q2POD] LANG` from `/mnt/data/config.ini` and loads exact shared label rows (`key == English`) from `/mnt/data/q2-lang-<code>.tsv`. There are no app-specific translation files. Missing labels and unsupported glyphs fall back to English. Collection and image names are content metadata and are not translated. The build generates compact bitmap glyphs from Noto Sans (Latin, Vietnamese, Greek, Cyrillic, Japanese, Korean and Chinese); source font files are not packaged. Complex script shaping is not implemented. Building locally requires Pillow, fontTools, fonts-noto-core and fonts-noto-cjk.
+
+## RGBA8888 packs (protocol v2)
+
+New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV fields. Versions begin `2-` and full images end `.rgba8888`: 375 × 320, 480,000 bytes, row-major R,G,B,A bytes, opaque alpha 255. Archive limit 16 MiB; 24 images maximum. Collection covers and individual previews stay RGB565. The old `catalog.txt` remains frozen for v1 clients. Existing installed v1 packs remain readable; installing a v2 update retires safe older versions and preserves stable favorites. Native custom lock-screen picker expects image files, not a guaranteed raw-file interface; export PNG for firmware selection. Converter accepts `.rgba8888` output.

@@ -36,7 +36,7 @@ def sources(folder):
         raise ValueError(f"Duplicate normalized image names: {folder}")
     return list(zip(stems, paths))
 
-def rgb565(path, size):
+def fitted(path, size):
     with Image.open(path) as source:
         if source.format not in {"PNG", "JPEG", "WEBP"} or source.width * source.height > 16000000:
             raise ValueError(f"Invalid artwork: {path}")
@@ -44,13 +44,21 @@ def rgb565(path, size):
         bg = Image.new("RGBA", im.size, "black")
         bg.alpha_composite(im)
         im = ImageOps.fit(bg.convert("RGB"), size, Image.Resampling.LANCZOS)
-        return b"".join(struct.pack("<H", (r>>3)<<11 | (g>>2)<<5 | (b>>3)) for r,g,b in im.getdata())
+        return im
+
+def rgb565(path,size):
+    return b"".join(struct.pack("<H",(r>>3)<<11|(g>>2)<<5|(b>>3)) for r,g,b in fitted(path,size).getdata())
+
+def rgba8888(path,size):
+    return fitted(path,size).convert("RGBA").tobytes()
 
 def build(folder, pack, version, title, tag, root=ROOT):
     pack, version, tag = map(token, (pack, version, tag))
     if not title or len(title.encode()) > 120 or any(ord(c)<32 or ord(c)==127 for c in title):
         raise ValueError("Invalid title")
     items = sources(folder)
+    rgba = version.startswith("2-")
+    ext = ".rgba8888" if rgba else ".rgb565"
     out = root/"dist"/(pack+".zip")
     out.parent.mkdir(parents=True, exist_ok=True)
     previews = root/"previews"
@@ -60,11 +68,11 @@ def build(folder, pack, version, title, tag, root=ROOT):
     manifest = {"schema": 1, "id": pack, "version": version, "images": []}
     with zipfile.ZipFile(out, "w") as z:
         for stem,p in items:
-            name = pack+"-"+stem+".rgb565"
+            name = pack+"-"+stem+ext
             info = zipfile.ZipInfo(name)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644<<16
-            z.writestr(info, rgb565(p,(375,320)))
+            z.writestr(info, (rgba8888 if rgba else rgb565)(p,(375,320)))
             thumb = stem+".rgb565"
             larger = stem+"-detail.rgb565"
             (detail/thumb).write_bytes(rgb565(p,(94,80)))
@@ -72,7 +80,7 @@ def build(folder, pack, version, title, tag, root=ROOT):
             manifest["images"].append({"id":stem,"name":p.stem.replace("-"," ").replace("_"," ").title(),
                                        "file":name,"thumbnail":thumb,"preview":larger})
     data=out.read_bytes()
-    if len(data)>8*1024*1024:
+    if len(data)>(16 if rgba else 8)*1024*1024:
         raise ValueError("Archive too large")
     cover=items[0][0]
     (previews/(pack+"-"+version+".rgb565")).write_bytes((detail/(cover+".rgb565")).read_bytes())

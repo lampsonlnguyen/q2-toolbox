@@ -24,7 +24,7 @@ func parseManifest(data []byte,p pack)([]wallImage,error){
  if len(data)>maxCatalog||json.Unmarshal(data,&m)!=nil||m.Schema!=1||m.ID!=p.ID||m.Version!=p.Version||len(m.Images)!=p.Count{return nil,errors.New("Invalid image manifest")}
  seen:=map[string]bool{}
  for _,v:=range m.Images{
-  if !token(v.ID)||seen[strings.ToLower(v.ID)]||len(v.Name)==0||len(v.Name)>120||v.File!=p.ID+"-"+v.ID+".rgb565"||v.Thumbnail!=v.ID+".rgb565"||v.Preview!=v.ID+"-detail.rgb565"{return nil,errors.New("Invalid image entry")}
+  if !token(v.ID)||seen[strings.ToLower(v.ID)]||len(v.Name)==0||len(v.Name)>120||v.File!=p.ID+"-"+v.ID+packExt(p)||v.Thumbnail!=v.ID+".rgb565"||v.Preview!=v.ID+"-detail.rgb565"{return nil,errors.New("Invalid image entry")}
   seen[strings.ToLower(v.ID)]=true
  };return m.Images,nil
 }
@@ -37,9 +37,9 @@ func localImages(dir string,p pack)[]wallImage{
  if !installed(dir,p){return nil}
  path:=filepath.Join(dir,key(p));entries,e:=os.ReadDir(path);if e!=nil{return nil};var out []wallImage
  for _,entry:=range entries{
-  name:=entry.Name();stem:=strings.TrimSuffix(name,".rgb565");id:=strings.TrimPrefix(stem,p.ID+"-")
-  if !strings.HasSuffix(name,".rgb565")||!strings.HasPrefix(stem,p.ID+"-")||!token(id){continue}
-  st,e:=entry.Info();if e!=nil||!st.Mode().IsRegular()||st.Size()!=imageBytes{continue}
+  name:=entry.Name();ext:=packExt(p);stem:=strings.TrimSuffix(name,ext);id:=strings.TrimPrefix(stem,p.ID+"-")
+  if !strings.HasSuffix(name,ext)||!strings.HasPrefix(stem,p.ID+"-")||!token(id){continue}
+  st,e:=entry.Info();if e!=nil||!st.Mode().IsRegular()||st.Size()!=int64(packImageBytes(p)){continue}
   out=append(out,wallImage{ID:id,Name:strings.ReplaceAll(id,"-"," "),File:name,Thumbnail:id+".rgb565",Preview:id+"-detail.rgb565"})
  };return out
 }
@@ -55,13 +55,13 @@ func imageKey(p pack,v wallImage,large bool)string{
 }
 func resizeRaw(b []byte,w,h int)[]byte{
  out:=make([]byte,w*h*2)
- for y:=0;y<h;y++{for x:=0;x<w;x++{src:=2*((y*320/h)*375+x*375/w);dst:=2*(y*w+x);copy(out[dst:dst+2],b[src:src+2])}}
+ for y:=0;y<h;y++{for x:=0;x<w;x++{i:=(y*320/h)*375+x*375/w;dst:=2*(y*w+x);if len(b)==rgbaBytes{src:=4*i;binary.LittleEndian.PutUint16(out[dst:],uint16(b[src]>>3)<<11|uint16(b[src+1]>>2)<<5|uint16(b[src+2]>>3))}else if len(b)==imageBytes{copy(out[dst:dst+2],b[2*i:2*i+2])}}}
  return out
 }
 func (s *store) getImage(ctx context.Context,p pack,v wallImage,large bool)([]byte,error){
  if v.Owner!=nil{p=*v.Owner}
  if installed(s.dir,p){
-  raw,e:=regularBytes(filepath.Join(s.dir,key(p),v.File),imageBytes);if e!=nil{return nil,e};if large{return raw,nil}
+  raw,e:=regularBytes(filepath.Join(s.dir,key(p),v.File),packImageBytes(p));if e!=nil{return nil,e};if large{return raw,nil}
   path:=filepath.Join(s.cache,key(p)+"-"+v.ID+"-local.rgb565");if b,e:=regularBytes(path,thumbBytes);e==nil{return b,nil}
   b:=resizeRaw(raw,94,80);_ = atomicFile(path,b);return b,nil
  }
@@ -156,7 +156,7 @@ func (s *store) drawGallery(im *image.RGBA){
  p:=*s.gallery;rect(im,0,0,375,320,bg)
  if s.full&&len(s.images)>0{
   v:=s.images[s.imageIndex];b:=s.previews[imageKey(p,v,true)]
-  switch len(b){case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);msg:="LOADING PREVIEW";if s.failed[imageKey(p,v,true)]{msg="PREVIEW UNAVAILABLE"};label(im,105,205,1,370,msg,ink)}
+  switch len(b){case rgbaBytes:drawRGBA(im,b);case imageBytes:drawRaw(im,0,0,375,320,b,375,320);case detailBytes:drawRaw(im,0,0,375,320,b,188,160);default:preview(im,140,115,s.previews[imageKey(p,v,false)]);msg:="LOADING PREVIEW";if s.failed[imageKey(p,v,true)]{msg="PREVIEW UNAVAILABLE"};label(im,105,205,1,370,msg,ink)}
   if !s.reveal.IsZero()||len(b)==0{rect(im,0,280,375,40,color.RGBA{15,18,23,255});rawLabel(im,12,289,1,275,v.Name,color.RGBA{255,255,255,255});label(im,280,289,1,370,fmt.Sprintf("%d / %d",s.imageIndex+1,len(s.images)),color.RGBA{255,255,255,255});if s.localImage(){hint:="PLAY: ADD FAVORITE";if s.isFavorite(v,p){hint="PLAY: REMOVE FAVORITE"};label(im,12,305,1,270,hint,color.RGBA{210,210,210,255});label(im,280,305,1,370,"FAVORITE",color.RGBA{210,210,210,255})}else{label(im,12,305,1,365,"PREVIEW - PLAY TO DOWNLOAD PACK",color.RGBA{210,210,210,255})}}
   return
  }
@@ -174,3 +174,5 @@ func (s *store) drawGallery(im *image.RGBA){
  if s.confirm{rect(im,44,116,287,86,selected);outline(im,44,116,287,86,accent);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",ink)}
  msg:=s.message;if msg==""{msg=tr("CENTRE PREVIEW")+"  "+tr("PLAY")+" "+tr(action)};label(im,12,307,1,363,msg,muted)
 }
+
+func drawRGBA(im *image.RGBA,b []byte){if len(b)!=rgbaBytes{return};for i:=0;i<len(b);i+=4{im.Pix[i]=b[i];im.Pix[i+1]=b[i+1];im.Pix[i+2]=b[i+2];im.Pix[i+3]=255}}

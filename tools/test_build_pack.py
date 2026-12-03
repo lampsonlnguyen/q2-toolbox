@@ -37,3 +37,14 @@ class PackBuilder(unittest.TestCase):
                 Image.new("RGB",(2,2)).save(root/name)
             with self.assertRaises(ValueError):
                 build(root,"test","1","Test","pack-test-1",root)
+
+    def test_rgba_pack(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);folder=root/"Space";folder.mkdir()
+            Image.new("RGB",(375,320),(19,123,231)).save(folder/"moon.png")
+            row=build(folder,"space","2-abc","Space","pack-space-2-abc",root)
+            with zipfile.ZipFile(root/"dist"/"space.zip") as z:
+                raw=z.read("space-moon.rgba8888")
+                self.assertEqual(len(raw),480000)
+                self.assertEqual(raw[:4],bytes([19,123,231,255]))
+            self.assertEqual((root/"previews"/"space-2-abc.rgb565").stat().st_size,15040)

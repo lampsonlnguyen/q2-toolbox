@@ -30,9 +30,9 @@ func retireVersions(dir string,p pack)error{
   safe:=true
   for _,v:=range entries{
    if v.Name()==".pack"{continue}
-   stem:=strings.TrimSuffix(v.Name(),".rgb565")
+   ext:=packExt(old);stem:=strings.TrimSuffix(v.Name(),ext)
    st,e:=v.Info()
-   if e!=nil||!st.Mode().IsRegular()||st.Size()!=imageBytes||!strings.HasSuffix(v.Name(),".rgb565")||!strings.HasPrefix(stem,old.ID+"-")||!token(strings.TrimPrefix(stem,old.ID+"-")){safe=false;break}
+   if e!=nil||!st.Mode().IsRegular()||st.Size()!=int64(packImageBytes(old))||!strings.HasSuffix(v.Name(),ext)||!strings.HasPrefix(stem,old.ID+"-")||!token(strings.TrimPrefix(stem,old.ID+"-")){safe=false;break}
   }
   if !safe{continue}
   tmp,e:=os.MkdirTemp(dir,".retired-");if e!=nil{return e}
@@ -55,7 +55,7 @@ func cacheFiles(dir string,remove bool)(uint64,error){
 }
 func(s *store)measureStorage()storageInfo{
  info:=storageInfo{}
- for _,p:=range localPacks(s.dir){n:=len(localImages(s.dir,p));info.collections++;info.images+=n;info.art+=uint64(n)*imageBytes}
+ for _,p:=range localPacks(s.dir){n:=len(localImages(s.dir,p));info.collections++;info.images+=n;info.art+=uint64(n)*uint64(packImageBytes(p))}
  info.cache,_=cacheFiles(s.cache,false)
  var st syscall.Statfs_t;if syscall.Statfs(s.dir,&st)==nil{info.freeKnown=true;info.free=uint64(st.Bavail)*uint64(st.Bsize)}
  return info

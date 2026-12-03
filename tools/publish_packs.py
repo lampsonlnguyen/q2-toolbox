@@ -16,7 +16,7 @@ def gh(*args, capture=False):
 def fingerprint(folder):
     h=hashlib.sha256()
     # A schema change intentionally repackages all collections.
-    h.update(b"q2-wallpaper-pack-v1\0")
+    h.update(b"q2-wallpaper-pack-v2-rgba\0")
     for stem,p in sources(folder):
         h.update(stem.encode()+b"\0"+p.name.encode()+b"\0")
         h.update(hashlib.sha256(p.read_bytes()).digest())
@@ -62,7 +62,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run",action="store_true")
     args=p.parse_args()
-    statepath=ROOT/"packs"/"published.json"
+    statepath=ROOT/"packs"/"published-v2.json"
     old=json.loads(statepath.read_text()) if statepath.exists() else {}
     new={}
     rows=[]
@@ -76,7 +76,7 @@ def main():
             continue
         # Source fingerprint yields stable versions on retries and does not
         # overwrite an older release when a collection changes.
-        version="1-"+fp[:16]
+        version="2-"+fp[:16]
         tag="pack-"+pack+"-"+version
         row=build(folder,pack,version,folder.name,tag)
         print("Prepared:",row)
@@ -85,7 +85,7 @@ def main():
         rows.append(row)
         new[pack]={"fingerprint":fp,"title":folder.name,"row":row}
     if not args.dry_run:
-        (ROOT/"catalog.txt").write_text("AMBIENT-PACKS-1\n# Published packs only.\n"+"".join(r+"\n" for r in rows),encoding="utf-8")
+        (ROOT/"catalog-v2.txt").write_text("AMBIENT-PACKS-2\n# Published packs only.\n"+"".join(r+"\n" for r in rows),encoding="utf-8")
         statepath.write_text(json.dumps(new,indent=2,sort_keys=True)+"\n",encoding="utf-8")
 
 if __name__=="__main__":

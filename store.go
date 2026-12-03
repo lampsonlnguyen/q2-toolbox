@@ -27,7 +27,11 @@ var bundledCatalog []byte
 
 const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
 const releaseBase = "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
-const maxZip = 8*1024*1024
+const maxZip = 16*1024*1024
+const rgbaBytes = 375*320*4
+func rgbaPack(p pack)bool{return strings.HasPrefix(p.Version,"2-")}
+func packImageBytes(p pack)int{if rgbaPack(p){return rgbaBytes};return imageBytes}
+func packExt(p pack)string{if rgbaPack(p){return ".rgba8888"};return ".rgb565"}
 const imageBytes = 375*320*2
 const thumbBytes = 94*80*2
 const maxCatalog = 64*1024
@@ -39,7 +43,7 @@ func token(s string) bool { return tokenRE.MatchString(s) && !strings.Contains(s
 func parseCatalog(data []byte) ([]pack,error) {
  if len(data)>maxCatalog { return nil, errors.New("Catalog too large") }
  s:=bufio.NewScanner(strings.NewReader(string(data)))
- if !s.Scan() || strings.TrimSuffix(s.Text(),"\r")!="AMBIENT-PACKS-1" { return nil,errors.New("Invalid catalog header") }
+ if !s.Scan(){return nil,errors.New("Invalid catalog header")};header:=strings.TrimSuffix(s.Text(),"\r");if header!="AMBIENT-PACKS-1"&&header!="AMBIENT-PACKS-2"{return nil,errors.New("Invalid catalog header")}
  seen:=map[string]bool{}; var packs []pack
  for s.Scan() {
   line:=strings.TrimSuffix(s.Text(),"\r")
@@ -47,6 +51,8 @@ func parseCatalog(data []byte) ([]pack,error) {
   f:=strings.Split(line,"\t"); if len(f)!=7 {return nil,errors.New("Invalid catalog row")}
   n,e1:=strconv.Atoi(f[3]); z,e2:=strconv.Atoi(f[4])
   if !token(f[0]) || !token(f[2]) || !token(f[6]) || len(f[1])==0 || len(f[1])>120 || strings.ContainsAny(f[1],"\x00\r\n") || seen[strings.ToLower(f[0])] || !digestRE.MatchString(f[5]) || e1!=nil || e2!=nil || n<1 || n>24 || z<1 || z>maxZip || len(packs)>=64 { return nil,errors.New("Invalid catalog entry") }
+  if header=="AMBIENT-PACKS-1"&&(strings.HasPrefix(f[2],"2-")||z>8*1024*1024){return nil,errors.New("Unsupported legacy pack")}
+  if header=="AMBIENT-PACKS-2"&&!strings.HasPrefix(f[2],"2-"){return nil,errors.New("Unsupported v2 pack")}
   seen[strings.ToLower(f[0])]=true
   packs=append(packs,pack{f[0],f[1],f[2],f[5],f[6],n,z})
  }
@@ -85,7 +91,7 @@ func atomicFile(path string,b []byte)error{
 }
 func refresh(ctx context.Context,c *http.Client,cache string)([]pack,error){
  var b strings.Builder
- if _,e:=fetch(ctx,c,rawBase+"catalog.txt",&b,maxCatalog,nil);e!=nil{return nil,e}
+ if _,e:=fetch(ctx,c,rawBase+"catalog-v2.txt",&b,maxCatalog,nil);e!=nil{b.Reset();if _,e=fetch(ctx,c,rawBase+"catalog.txt",&b,maxCatalog,nil);e!=nil{return nil,e}}
  data:=[]byte(b.String());p,e:=parseCatalog(data);if e!=nil{return nil,e};if e=atomicFile(filepath.Join(cache,"catalog.txt"),data);e!=nil{return nil,e};return p,nil
 }
 func cached(cache string)[]pack{
@@ -113,7 +119,7 @@ func localPacks(dir string)[]pack{
  for _,d:=range entries{if !d.IsDir()||strings.HasPrefix(d.Name(),"."){continue}
   b,e:=marker(filepath.Join(dir,d.Name()));if e!=nil{continue}
   digest,row,ok:=strings.Cut(string(b),"\n");if !ok||!digestRE.MatchString(digest)||row==""{continue}
-  ps,e:=parseCatalog([]byte("AMBIENT-PACKS-1\n"+row));if e!=nil||len(ps)!=1{continue}
+  header:="AMBIENT-PACKS-1";fields:=strings.Split(row,"\t");if len(fields)==7&&strings.HasPrefix(fields[2],"2-"){header="AMBIENT-PACKS-2"};ps,e:=parseCatalog([]byte(header+"\n"+row));if e!=nil||len(ps)!=1{continue}
   p:=ps[0];if p.Digest==digest&&p.ID+"-"+p.Version==d.Name(){out=append(out,p)}
  };return out
 }
@@ -122,14 +128,14 @@ func extractPack(ctx context.Context,z *zip.Reader,dir string,p pack)error{
  seen:=map[string]bool{}
  for _,f:=range z.File{
   if e:=ctx.Err();e!=nil{return e}
-  name:=f.Name;stem:=strings.TrimSuffix(name,".rgb565")
-  if !strings.HasSuffix(name,".rgb565")||!strings.HasPrefix(stem,p.ID+"-")||!token(strings.TrimPrefix(stem,p.ID+"-"))||seen[strings.ToLower(name)]||!f.Mode().IsRegular()||f.UncompressedSize64!=imageBytes{return errors.New("Invalid wallpaper entry")}
+  name:=f.Name;ext:=packExt(p);stem:=strings.TrimSuffix(name,ext)
+  if !strings.HasSuffix(name,ext)||!strings.HasPrefix(stem,p.ID+"-")||!token(strings.TrimPrefix(stem,p.ID+"-"))||seen[strings.ToLower(name)]||!f.Mode().IsRegular()||f.UncompressedSize64!=uint64(packImageBytes(p)){return errors.New("Invalid wallpaper entry")}
   seen[strings.ToLower(name)]=true
   in,e:=f.Open();if e!=nil{return e}
   out,e:=os.OpenFile(filepath.Join(dir,name),os.O_CREATE|os.O_EXCL|os.O_WRONLY,0644)
   if e!=nil{in.Close();return e}
-  n,e:=io.Copy(out,io.LimitReader(in,imageBytes+1));ce:=out.Close();in.Close()
-  if e!=nil{return e};if ce!=nil{return ce};if n!=imageBytes{return errors.New("Invalid image size")}
+  n,e:=io.Copy(out,io.LimitReader(in,int64(packImageBytes(p))+1));ce:=out.Close();in.Close()
+  if e!=nil{return e};if ce!=nil{return ce};if n!=int64(packImageBytes(p)){return errors.New("Invalid image size")}
  }
  return nil
 }
@@ -138,7 +144,7 @@ func install(ctx context.Context,c *http.Client,dir string,p pack,progress func(
  if installed(dir,p){return nil}
  if _,e:=os.Lstat(target);!os.IsNotExist(e){return errors.New("Pack directory already exists")}
  var space syscall.Statfs_t
- if e:=syscall.Statfs(dir,&space);e==nil&&uint64(space.Bavail)*uint64(space.Bsize)<uint64(p.Bytes+p.Count*imageBytes+65536){return errors.New("Not enough card space")}
+ if e:=syscall.Statfs(dir,&space);e==nil&&uint64(space.Bavail)*uint64(space.Bsize)<uint64(p.Bytes+p.Count*packImageBytes(p)+65536){return errors.New("Not enough card space")}
  stage,e:=os.MkdirTemp(dir,".stage-");if e!=nil{return e};defer os.RemoveAll(stage)
  file:=filepath.Join(stage,"download.zip");f,e:=os.OpenFile(file,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600);if e!=nil{return e}
  hash:=sha256.New()
