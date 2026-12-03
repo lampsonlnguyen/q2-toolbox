@@ -2,56 +2,22 @@ package main
 
 import (
  "context"
- "encoding/binary"
+ "errors"
  "fmt"
  "image"
- "image/color"
- "image/draw"
  "log"
  "net/http"
  "os"
  "os/signal"
- "path/filepath"
- "strings"
  "sync/atomic"
  "syscall"
  "time"
 )
 
-var ink=color.RGBA{225,232,240,255}
-var muted=color.RGBA{147,163,185,255}
-var accent=color.RGBA{119,203,218,255}
-var bg=color.RGBA{13,20,31,255}
-var panel=color.RGBA{26,37,51,255}
-var selected=color.RGBA{40,60,77,255}
-var glyphs=map[rune][7]byte{
- 'A':{14,17,17,31,17,17,17},'B':{30,17,17,30,17,17,30},'C':{14,17,16,16,16,17,14},'D':{30,17,17,17,17,17,30},
- 'E':{31,16,16,30,16,16,31},'F':{31,16,16,30,16,16,16},'G':{14,17,16,23,17,17,15},'H':{17,17,17,31,17,17,17},
- 'I':{14,4,4,4,4,4,14},'J':{7,2,2,2,18,18,12},'K':{17,18,20,24,20,18,17},'L':{16,16,16,16,16,16,31},
- 'M':{17,27,21,21,17,17,17},'N':{17,25,21,19,17,17,17},'O':{14,17,17,17,17,17,14},'P':{30,17,17,30,16,16,16},
- 'Q':{14,17,17,17,21,18,13},'R':{30,17,17,30,20,18,17},'S':{15,16,16,14,1,1,30},'T':{31,4,4,4,4,4,4},
- 'U':{17,17,17,17,17,17,14},'V':{17,17,17,17,17,10,4},'W':{17,17,17,21,21,21,10},'X':{17,17,10,4,10,17,17},
- 'Y':{17,17,10,4,4,4,4},'Z':{31,1,2,4,8,16,31},
- '0':{14,17,19,21,25,17,14},'1':{4,12,4,4,4,4,14},'2':{14,17,1,2,4,8,31},'3':{30,1,1,14,1,1,30},
- '4':{2,6,10,18,31,2,2},'5':{31,16,16,30,1,1,30},'6':{14,16,16,30,17,17,14},'7':{31,1,2,4,8,8,8},
- '8':{14,17,17,14,17,17,14},'9':{14,17,17,15,1,1,14},
- '.':{0,0,0,0,0,12,12},'-':{0,0,0,31,0,0,0},':':{0,4,4,0,4,4,0},'/':{1,2,2,4,8,8,16},
- '%':{17,2,4,8,17,0,0},'?':{14,17,1,6,4,0,4},'!':{4,4,4,4,4,0,4},
-}
-func rect(im *image.RGBA,x,y,w,h int,c color.RGBA){draw.Draw(im,image.Rect(x,y,x+w,y+h),&image.Uniform{C:c},image.Point{},draw.Src)}
-func label(im *image.RGBA,x,y,z,limit int,s string,c color.RGBA){rawLabel(im,x,y,z,limit,tr(s),c)}
-func rawLabel(im *image.RGBA,x,y,z,limit int,s string,c color.RGBA){
- if drawLocalized(im,x,y,z,limit,s,c){return}
- for _,ch:=range strings.ToUpper(s){
-  if x+5*z>limit{return}
-  if ch!=' '{g,ok:=glyphs[ch];if !ok{g=glyphs['?']}
-   for j,b:=range g{for i:=0;i<5;i++{if b&(1<<uint(4-i))!=0{rect(im,x+i*z,y+j*z,z,z,c)}}}
-  };x+=6*z
- }
-}
+// preview draws a thumbnail; a grey tile until there is one, as Photos has it.
 func preview(im *image.RGBA,x,y int,b []byte){
- if len(b)!=thumbBytes {rect(im,x,y,94,80,bg);label(im,x+10,y+35,1,x+90,"NO PREVIEW",muted);return}
- for j:=0;j<80;j++{for i:=0;i<94;i++{v:=binary.LittleEndian.Uint16(b[(j*94+i)*2:]);im.SetRGBA(x+i,y+j,color.RGBA{uint8(uint32(v>>11)*255/31),uint8(uint32(v>>5&63)*255/63),uint8(uint32(v&31)*255/31),255})}}
+ if len(b)!=thumbBytes {rect(im,x,y,94,80,ui.rest);return}
+ drawRaw(im,x,y,94,80,b,94,80)
 }
 type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage }
 type store struct {
@@ -60,13 +26,13 @@ type store struct {
  local []pack; pending *pack
  progress atomic.Int32; results chan result
  previews map[string][]byte; failed map[string]bool
- confirm bool
+ confirm bool; confirmRow,pressed int
  settings bool; settingsRow int; storage storageInfo; updateFrom *pack
  favorites map[string]bool
  gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; galleryPending bool; touchX,touchY int; touchDown bool; cacheOrder []string
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
-func (s *store) rows()[]pack{if s.tab==0{return s.packs};if s.tab==2{return s.updates()};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favorites"}},s.local...)}
+func (s *store) rows()[]pack{if s.tab==0{return s.packs};if s.tab==2{return s.updates()};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favourites"}},s.local...)}
 func (s *store) clamp(){n:=len(s.rows());if s.index>=n{s.index=n-1};if s.index<0{s.index=0}}
 func (s *store) start(kind string, fn func(context.Context)result){
  if s.busy!=""{return}
@@ -93,41 +59,76 @@ func (s *store) selectPack(){
  s.openGallery(p)
 }
 func (s *store) activate(p pack){
- if installed(s.dir,p){s.confirm=true;s.message="REMOVE THIS PACK?";return}
+ if installed(s.dir,p){s.ask();return}
  s.start("DOWNLOADING",func(ctx context.Context)result{e:=install(ctx,s.c,s.dir,p,func(n int){s.progress.Store(int32(n))});if e==nil{e=retireVersions(s.dir,p)};return result{err:e}})
 }
-func (s *store) removeSelected(){
- rows:=s.rows();if s.index>=len(rows){return};p:=rows[s.index]
- if installed(s.dir,p){if e:=os.RemoveAll(filepath.Join(s.dir,key(p)));e!=nil{s.message="REMOVE FAILED"}else{s.message="PACK REMOVED"}}
- s.confirm=false;s.local=localPacks(s.dir);s.clamp()
+func (s *store) ask(){s.confirm,s.confirmRow,s.pressed=true,0,-1}
+// prompted takes an event while a prompt is up; true when the act was chosen.
+func (s *store) prompted(e event,w *wheelMotion)bool{
+ switch{
+ case e.kind=='w':s.confirmRow=min(max(s.confirmRow+w.steps(e.code,time.Now()),0),1)
+ case e.kind=='k'&&e.act=='u'&&e.code==keyReturn:s.confirm=false
+ case e.kind=='k'&&e.act=='u'&&e.code==keyCentre:s.confirm=false;return s.confirmRow==1
+ case e.kind=='t'&&e.act=='d':s.pressed=promptRow(e.x,e.y)
+ case e.kind=='t'&&e.act=='u':if row:=promptRow(e.x,e.y);row>=0&&row==s.pressed{s.confirm=false;return row==1}
+ }
+ return false
+}
+var tabNames=[...]string{"Browse","My Wallpapers","Updates"}
+const(rowHeight=96;tabsX=14;tabW=116)
+func tabsHeight()int{return byTheme(48,44)}
+func rowsTop()int{return barHeight()+tabsHeight()}
+// drawTabs is Minimal's names, the open one dotted, or the flat switch of the other themes.
+func (s *store) drawTabs(im *image.RGBA){
+ y:=barHeight()+(tabsHeight()-32)/2
+ if ui.theme!=themeMinimal{box(im,tabsX,y,3*tabW,32,16,ui.rest)}
+ for i,name:=range tabNames{
+  x:=tabsX+i*tabW;name=tr(name);c:=ui.ink
+  switch{
+  case ui.theme==themeMinimal&&i==s.tab:box(im,x+(tabW-tabFace().width(name))/2-10,y+14,5,5,2,ui.ink)
+  case ui.theme==themeMinimal:c=ui.quiet
+  case i==s.tab:box(im,x,y,tabW,32,16,ui.pick);c=ui.pickInk
+  }
+  tabFace().text(im,x+tabW/2,y,tabW-12,32,alignCentre,name,c)
+ }
 }
 func (s *store) draw(im *image.RGBA){
  if s.settings{s.drawSettings(im);return};if s.gallery!=nil{s.drawGallery(im);return}
- rect(im,0,0,375,320,bg);header(im,"WALLPAPERS")
- label(im,290,20,1,365,"SETTINGS",accent)
- for i,name:=range []string{"BROWSE","MY WALLPAPERS","UPDATES"}{x:=12+i*118;c:=panel;if s.tab==i{c=selected};rect(im,x,45,115,24,c);label(im,x+8,53,1,x+113,name,ink);if s.tab==i{rect(im,x,67,115,2,accent)}}
- rows:=s.rows();start:=s.index/2*2
- if len(rows)==0{empty:="NO WALLPAPER PACKS";if s.tab==2{empty="ALL PACKS UP TO DATE"};label(im,23,102,1,352,empty,ink);label(im,23,121,1,352,"PLAY TO REFRESH CATALOG",muted)}
- for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];y:=78+(i-start)*91;c:=panel;if i==s.index{c=selected};rect(im,18,y,339,86,c)
-  if i==s.index{outline(im,18,y,339,86,accent)}
-  if isVirtual(p){label(im,32,y+36,2,119,"ALL",accent);if p.ID=="@favorites"{rect(im,25,y+3,94,80,panel);label(im,32,y+36,2,119,"FAV",accent)}}else{preview(im,25,y+3,s.previews[key(p)])}
-  if isVirtual(p){label(im,130,y+9,2,353,p.Title,ink)}else{rawLabel(im,130,y+9,2,353,p.Title,ink)}
-  count:=p.Count;if isVirtual(p){count=len(s.allImages(p.ID=="@favorites"))};label(im,130,y+32,1,353,fmt.Sprintf("%d %s",count,tr("WALLPAPERS")),muted)
-  action:="VIEW PACK";if installed(s.dir,p){action="INSTALLED"}else if s.hasOlder(p){action="UPDATE AVAILABLE"}
-  if isVirtual(p){label(im,130,y+57,1,353,"OPEN GALLERY",accent)}else{label(im,130,y+57,1,353,fmt.Sprintf("%s  %.1f MB",tr(action),float64(p.Bytes)/1048576),accent)}
+ titleBar(im,tr("Wallpapers"));moreDots(im);s.drawTabs(im)
+ rows:=s.rows();start:=s.index/2*2;foot:=rowsTop()+2*rowHeight
+ if len(rows)==0{empty:="No wallpapers";if s.tab==2{empty="All packs are up to date"};rowFace().text(im,viewW/2,rowsTop(),300,2*rowHeight,alignCentre,tr(empty),ui.quiet)}
+ for i:=start;i<len(rows)&&i<start+2;i++{
+  p:=rows[i];y:=rowsTop()+(i-start)*rowHeight;ink,quiet:=ui.ink,ui.quiet
+  if i==s.index{chosenRow(im,y,rowHeight);ink,quiet=ui.pickInk,ui.pickInk}
+  title,info,state:=p.Title,s.galleryInfo(p),""
+  switch{
+  case isVirtual(p):title,info=tr(p.Title),countText(len(s.allImages(p.ID=="@favorites")));drawCollection(im,28,y+8,p)
+  case installed(s.dir,p):state=tr("Installed")
+  case s.hasOlder(p):state=tr("Update")
+  }
+  if !isVirtual(p){preview(im,28,y+8,s.previews[key(p)])}
+  nameFace().text(im,138,y+10,174,28,alignLeft,title,ink)
+  sans14.text(im,138,y+40,174,20,alignLeft,info,quiet)
+  sans14.text(im,138,y+62,174,20,alignLeft,state,quiet)
+  chevron(im,y+rowHeight/2,i==s.index,ink)
  }
- if s.confirm{rect(im,44,120,287,85,selected);label(im,58,134,1,315,"REMOVE THIS PACK?",ink);label(im,58,155,1,315,"CENTRE CONFIRM / RETURN CANCEL",muted)}
- msg:=s.message
- if s.busy=="DOWNLOADING"{msg=fmt.Sprintf("%s %d%%",tr("DOWNLOADING"),s.progress.Load());rect(im,18,267,339,3,panel);rect(im,18,267,339*int(s.progress.Load())/100,3,accent)}else if s.busy=="CHECKING"{msg="CHECKING CATALOG..."}
- label(im,18,278,1,357,msg,accent)
- label(im,18,303,1,357,"WHEEL BROWSE  CENTRE OPEN  RETURN BACK",muted)
+ msg:=tr(s.message)
+ if s.busy=="DOWNLOADING"{msg=s.downloading()}else if s.busy=="CHECKING"{msg=tr("Checking…")}
+ sans14.text(im,viewW/2,foot,300,42,alignCentre,msg,ui.quiet)
+}
+func (s *store) downloading()string{return fmt.Sprintf("%s %d%%",tr("Downloading"),s.progress.Load())}
+func countText(n int)string{if n==1{return "1 "+tr("wallpaper")};return fmt.Sprintf("%d %s",n,tr("wallpapers"))}
+// drawCollection is the tile of My Wallpapers' own two rows: all of them, or a heart.
+func drawCollection(im *image.RGBA,x,y int,p pack){
+ rect(im,x,y,94,80,ui.rest)
+ if p.ID=="@favorites"{heart(im,x+47,y+40,18,ui.ink);return}
+ for i:=0;i<4;i++{rect(im,x+30+i%2*18,y+24+i/2*17,15,14,ui.ink)}
 }
 func (s *store) handle(e event,w *wheelMotion)bool{
  if s.settings{return s.handleSettings(e,w)};if s.gallery!=nil{return s.handleGallery(e,w)}
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
-  if s.confirm{s.confirm=false;s.message="";return false};if s.busy=="PREVIEW"{s.pending=nil;s.cancel();return true};if s.busy!=""{s.cancel();s.message="CANCELLING";return false};return true
+  if s.busy=="PREVIEW"{s.pending=nil;s.cancel();return true};if s.busy!=""{s.cancel();s.message="Cancelling…";return false};return true
  }
- if s.confirm{if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{s.removeSelected()};return false}
  if e.kind=='w'{s.index+=w.steps(e.code,time.Now());s.clamp()}
  if e.kind=='k'&&e.act=='u'{switch e.code{
  case keyCentre:s.selectPack()
@@ -136,23 +137,24 @@ func (s *store) handle(e event,w *wheelMotion)bool{
  case keyNext:s.tab=(s.tab+1)%3;s.index=0;s.clamp()
  }}
  if e.kind=='t'&&e.act=='u'{switch{
- case e.y>=45&&e.y<70:s.tab=(e.x-12)/118;if s.tab<0{s.tab=0};if s.tab>2{s.tab=2};s.index=0;s.clamp()
- case e.y<40&&e.x>=260:s.openSettings()
- case e.y>=78&&e.y<260:
-  i:=s.index/2*2+(e.y-78)/91;if i<len(s.rows()){if i==s.index{s.selectPack()}else{s.index=i}}
+ case e.y<barHeight()+6&&e.x>=260:s.openSettings()
+ case e.y>=barHeight()&&e.y<rowsTop():
+  s.tab=min(max((e.x-tabsX)/tabW,0),2);s.index=0;s.clamp()
+ case e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight:
+  i:=s.index/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.rows()){if i==s.index{s.selectPack()}else{s.index=i}}
  }}
  return false
 }
 func main(){
- applyTheme(os.Getenv("Q2_POPUP"))
- initLanguage("/mnt/data/config.ini")
+ ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())
+ initLanguage(configFile)
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
  in,e:=listenInput("/tmp/q2-wallpapers.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
  s:=&store{root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
  sig:=make(chan os.Signal,1);signal.Notify(sig,syscall.SIGTERM,syscall.SIGINT);defer signal.Stop(sig)
- w:=wheelMotion{units:wheelUnits("/mnt/data/config.ini")}
+ w:=wheelMotion{units:wheelUnits(configFile)}
  im:=image.NewRGBA(image.Rect(0,0,375,320))
  timer:=time.NewTicker(150*time.Millisecond);defer timer.Stop()
  s.favorites=loadFavorites(s.dir);s.refresh();dirty:=true
@@ -165,10 +167,10 @@ func main(){
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
-   case "CHECKING":if r.err!=nil{s.message="OFFLINE - PLAY TO RETRY"}else{s.packs=r.packs;s.clamp();s.message="CATALOG UPDATED"}
-   case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if r.err!=context.Canceled{s.failed[r.id]=true}
-   case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="PREVIEW UNAVAILABLE - PLAY TO RETRY"}}
-   case "DOWNLOADING":s.local=localPacks(s.dir);if r.err!=nil{if r.err==context.Canceled{s.message="CANCELLED"}else{s.message="DOWNLOAD FAILED";log.Print(r.err)}}else{s.message="PACK INSTALLED";s.local=localPacks(s.dir);s.clamp();if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
+   case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
+   case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
+   case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}
+   case "DOWNLOADING":s.local=localPacks(s.dir);if r.err!=nil{if errors.Is(r.err,context.Canceled){s.message="Cancelled"}else{s.message="Download failed";log.Print(r.err)}}else{s.message="Pack installed";s.local=localPacks(s.dir);s.clamp();if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
    };if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
   case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }

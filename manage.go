@@ -61,35 +61,41 @@ func(s *store)measureStorage()storageInfo{
  return info
 }
 func(s *store)openSettings(){
- if s.busy!=""{s.message="WAIT FOR CURRENT REQUEST";return}
+ if s.busy!=""{s.message="Wait for the one in progress";return}
  s.settings=true;s.settingsRow=0;s.confirm=false;s.storage=s.measureStorage();s.message=""
 }
+var settingsRows=[...]string{"Refresh Catalog","Clear Preview Cache"}
+func settingsTop()int{return barHeight()+128}
 func(s *store)drawSettings(im *image.RGBA){
- rect(im,0,0,375,320,bg);header(im,"SETTINGS");label(im,12,18,1,48,"BACK",ink)
- st:=s.storage
- label(im,18,53,2,357,"STORAGE",ink)
- label(im,18,80,1,357,fmt.Sprintf("%d %s / %d %s",st.collections,tr("COLLECTIONS"),st.images,tr("WALLPAPERS")),muted)
- label(im,18,99,1,357,fmt.Sprintf("%s: %.1f MB",tr("WALLPAPERS"),float64(st.art)/1048576),ink)
- label(im,18,118,1,357,fmt.Sprintf("%s: %.1f MB",tr("PREVIEW CACHE"),float64(st.cache)/1048576),ink)
- free:="FREE SPACE: UNKNOWN";if st.freeKnown{free=fmt.Sprintf("%s: %.1f MB",tr("FREE SPACE"),float64(st.free)/1048576)}
- label(im,18,137,1,357,free,ink)
- for i,v:=range []string{"REFRESH CATALOG","CLEAR PREVIEW CACHE","BACK"}{y:=162+i*36;rect(im,18,y,339,31,panel);if s.settingsRow==i{outline(im,18,y,339,31,accent)};label(im,30,y+11,1,350,v,ink)}
- if s.confirm{rect(im,32,113,311,86,selected);outline(im,32,113,311,86,accent);label(im,45,132,1,330,"CLEAR DOWNLOADED PREVIEWS?",ink);label(im,45,155,1,330,"CENTRE CONFIRM / RETURN CANCEL",muted)}
- label(im,18,282,1,357,s.message,accent);label(im,18,303,1,357,"WHEEL SELECT  CENTRE OPEN  RETURN BACK",muted)
-}
-func(s *store)settingsAction(){
- if s.confirm{
-  _,e:=cacheFiles(s.cache,true);s.confirm=false
-  s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{};s.storage=s.measureStorage()
-  if e!=nil{s.message="CACHE CLEAR FAILED"}else{s.message="PREVIEW CACHE CLEARED"};return
+ titleBar(im,tr("Settings"))
+ st:=s.storage;mb:=func(n uint64)string{if n>=1<<30{return fmt.Sprintf("%.1f GB",float64(n)/(1<<30))};return fmt.Sprintf("%.1f MB",float64(n)/1048576)}
+ free:=tr("Unknown");if st.freeKnown{free=mb(st.free)}
+ for i,v:=range [][2]string{{"Collections",fmt.Sprint(st.collections)},{"Wallpapers",fmt.Sprintf("%d · %s",st.images,mb(st.art))},{"Preview Cache",mb(st.cache)},{"Free Space",free}}{
+  y:=barHeight()+8+i*28
+  sans14.text(im,rowX(),y,160,28,alignLeft,tr(v[0]),ui.quiet);sans14.text(im,viewW-36,y,150,28,alignRight,v[1],ui.ink)
  }
- switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.confirm=true;case 2:s.settings=false}
+ for i,v:=range settingsRows{
+  y,ink:=settingsTop()+i*pageRow(),ui.ink
+  if i==s.settingsRow{chosenRow(im,y,pageRow());ink=ui.pickInk}
+  rowFace().text(im,rowX(),y,280,pageRow(),alignLeft,tr(v),ink)
+ }
+ sans14.text(im,viewW/2,settingsTop()+2*pageRow(),300,42,alignCentre,tr(s.message),ui.quiet)
+ if s.confirm{prompt(im,tr("Clear Preview Cache?"),tr("Clear"),s.confirmRow)}
+}
+func pageRow()int{return byTheme(48,32)}
+func(s *store)settingsAction(){
+ switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.ask()}
+}
+func(s *store)clearCache(){
+ _,e:=cacheFiles(s.cache,true)
+ s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{};s.storage=s.measureStorage()
+ if e!=nil{s.message="Can't clear the cache"}else{s.message="Preview cache cleared"}
 }
 func(s *store)handleSettings(e event,w *wheelMotion)bool{
- if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{if s.confirm{s.confirm=false}else{s.settings=false};return false}
+ if s.confirm{if s.prompted(e,w){s.clearCache()};return false}
+ if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.settings=false;return false}
  if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{s.settingsAction();return false}
- if s.confirm{return false}
- if e.kind=='w'{s.settingsRow+=w.steps(e.code,time.Now());if s.settingsRow<0{s.settingsRow=0};if s.settingsRow>2{s.settingsRow=2}}
- if e.kind=='t'&&e.act=='u'{if e.y<36&&e.x<50{s.settings=false}else if e.y>=162&&e.y<270{s.settingsRow=(e.y-162)/36;s.settingsAction()}}
+ if e.kind=='w'{s.settingsRow=min(max(s.settingsRow+w.steps(e.code,time.Now()),0),len(settingsRows)-1)}
+ if e.kind=='t'&&e.act=='u'&&e.y>=settingsTop()&&e.y<settingsTop()+len(settingsRows)*pageRow(){s.settingsRow=(e.y-settingsTop())/pageRow();s.settingsAction()}
  return false
 }

@@ -3,29 +3,22 @@ package main
 import (
  "bufio"
  "encoding/binary"
- "image"
- "image/color"
  "os"
  "path/filepath"
  "regexp"
  "strings"
  "unicode"
+ "unicode/utf8"
 )
 
 var languageLabels=map[string]string{}
 var languageGlyphs []byte
-const glyphStride=56
+const glyphRows=21 // of 16 pixels, two bits each
+const glyphStride=3+4*glyphRows
 var langCode=regexp.MustCompile("^[A-Za-z_]{2,11}$")
 
 func systemLanguage(config string)string{
- f,e:=os.Open(config);if e!=nil{return ""};defer f.Close()
- scan:=bufio.NewScanner(f);section:=false
- for scan.Scan(){
-  line:=strings.TrimSpace(scan.Text())
-  if strings.HasPrefix(line,"["){section=line=="[Q2POD]";continue}
-  if !section{continue}
-  k,v,ok:=strings.Cut(line,"=");if ok&&strings.TrimSpace(k)=="LANG"{v=strings.TrimSpace(v);if langCode.MatchString(v){return v};return ""}
- };return ""
+ v:=iniSection(config,"Q2POD")["LANG"];if langCode.MatchString(v){return v};return ""
 }
 func parseLabels(path string)map[string]string{
  out:=map[string]string{}
@@ -40,9 +33,9 @@ func parseLabels(path string)map[string]string{
 }
 func loadGlyphs(path string)[]byte{
  st,e:=os.Stat(path);if e!=nil||!st.Mode().IsRegular()||st.Size()<8||st.Size()>4*1024*1024{return nil}
- b,e:=os.ReadFile(path);if e!=nil||len(b)<8||string(b[:4])!="Q2G1"||len(b[8:])%glyphStride!=0||int(binary.LittleEndian.Uint32(b[4:8]))!=len(b[8:])/glyphStride{return nil}
+ b,e:=os.ReadFile(path);if e!=nil||len(b)<8||string(b[:4])!="Q2G2"||len(b[8:])%glyphStride!=0||int(binary.LittleEndian.Uint32(b[4:8]))!=len(b[8:])/glyphStride{return nil}
  data:=b[8:];last:=-1
- for i:=0;i<len(data);i+=glyphStride{cp:=int(binary.LittleEndian.Uint16(data[i:]));if cp<=last||data[i+2]==0||data[i+2]>16||data[i+23]==0||data[i+23]>16{return nil};last=cp}
+ for i:=0;i<len(data);i+=glyphStride{cp:=int(binary.LittleEndian.Uint16(data[i:]));if cp<=last||data[i+2]==0||data[i+2]>16{return nil};last=cp}
  return data
 }
 func glyphFor(ch rune)[]byte{
@@ -58,17 +51,16 @@ func initLanguage(config string){
 }
 func tr(s string)string{
  if t,ok:=languageLabels[strings.ToUpper(s)];ok{
-  for _,ch:=range t{if ch<32||ch>126&&glyphFor(ch)==nil{return s}}
+  for _,ch:=range t{if faceIndex(ch)<0&&glyphFor(ch)==nil{return s}}
+  // the firmware has some of these words in capitals alone, as a button's
+  if t==strings.ToUpper(t)&&s!=strings.ToUpper(s){_,n:=utf8.DecodeRuneInString(t);t=t[:n]+strings.ToLower(t[n:])}
   return t
  };return s
 }
-func drawLocalized(im *image.RGBA,x,y,z,limit int,s string,c color.RGBA)bool{
- if len(languageGlyphs)==0{return false}
- for _,ch:=range s{if glyphFor(ch)==nil{return false}}
- height,adv,row:=10,2,3;if z>1{height,adv,row=16,23,24}
- for _,ch:=range s{
-  g:=glyphFor(ch);w:=int(g[adv]);if x+w>limit{break}
-  for yy:=0;yy<height;yy++{bits:=binary.LittleEndian.Uint16(g[row+yy*2:]);for xx:=0;xx<w;xx++{if bits&(1<<uint(xx))!=0{im.SetRGBA(x+xx,y+yy,c)}}}
-  x+=w
- };return true
+// scriptGlyph adds a character of the set to gs, if it's there.
+func scriptGlyph(gs []glyph,ch rune)[]glyph{
+ b:=glyphFor(ch);if b==nil{return gs}
+ g:=glyph{w:16,advance:int(b[2]),alpha:make([]byte,16*glyphRows)}
+ for i:=range g.alpha{g.alpha[i]=b[3+i/4]>>(2*(i%4))&3*85}
+ return append(gs,g)
 }
