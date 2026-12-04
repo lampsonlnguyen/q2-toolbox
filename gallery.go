@@ -107,6 +107,7 @@ func (s *store) moveImage(n int){
  if s.full{s.imageIndex=(s.imageIndex+n%len(s.images)+len(s.images))%len(s.images);s.reveal=time.Now().Add(2*time.Second)}else{s.imageIndex+=n;s.clampImage()}
 }
 func (s *store) galleryAction(){
+ if s.gallery!=nil&&s.gallery.ID=="@lockscreen"{s.toggleLockscreen();return}
  if s.gallery!=nil&&(isVirtual(*s.gallery)||s.full&&installed(s.dir,*s.gallery)){s.toggleFavorite();return}
  if s.busy=="IMAGE"||s.busy=="MANIFEST"{s.galleryPending=true;s.cancel();return}
  if s.busy!=""{return}
@@ -136,7 +137,7 @@ func (s *store) handleGallery(e event,w *wheelMotion)bool{
  if e.kind=='t'&&e.act=='d'{s.touchX=e.x;s.touchY=e.y;s.touchDown=true}
  if e.kind=='t'&&e.act=='u'&&s.touchDown{
   s.touchDown=false;dx:=e.x-s.touchX;dy:=e.y-s.touchY
-  if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else if e.y>=264&&e.x>=270&&s.localImage(){s.toggleFavorite()}else{s.reveal=time.Now().Add(2*time.Second)};return false}
+  if s.full{if dx>45{s.moveImage(-1)}else if dx< -45{s.moveImage(1)}else if e.y>=264&&e.x>=270&&s.localImage(){if s.gallery.ID=="@lockscreen"{s.toggleLockscreen()}else{s.toggleFavorite()}}else{s.reveal=time.Now().Add(2*time.Second)};return false}
   if dy>50{s.moveImage(-6);return false};if dy< -50{s.moveImage(6);return false}
   if e.y>=actionTop(){s.galleryAction();return false}
   if e.y>=gridTop()&&e.y<gridTop()+2*tileH&&e.x>=gridX&&e.x<gridX+3*tileW{
@@ -161,23 +162,24 @@ func (s *store) drawFull(im *image.RGBA,p pack){
  case len(b)==0:caption(im,tr("Loading…"),283)
  case !s.reveal.IsZero():
   caption(im,fmt.Sprintf("%d of %d  %s",s.imageIndex+1,len(s.images),v.Name),239)
-  if s.localImage(){heart(im,312,284,10,white);if !s.isFavorite(v,p){heart(im,312,284,8,color.RGBA{A:255})}}
+  if s.localImage(){if p.ID=="@lockscreen"{drawLockMark(im,312,284,s.isLockscreen(p,v))}else{heart(im,312,284,10,white);if !s.isFavorite(v,p){heart(im,312,284,8,color.RGBA{A:255})}}}
  }
 }
 func (s *store) drawGallery(im *image.RGBA){
  p:=*s.gallery
  if s.full&&len(s.images)>0{s.drawFull(im,p);return}
  title:=p.Title;if isVirtual(p){title=tr(title)};titleBar(im,title)
- info:=s.galleryInfo(p);if s.message!=""{info=tr(s.message)};sans14.text(im,viewW/2,barHeight(),300,26,alignCentre,info,ui.quiet)
+ info:=s.galleryInfo(p);if p.ID=="@lockscreen"{info=s.lockscreenInfo()};if s.message!=""{info=tr(s.message)};sans14.text(im,viewW/2,barHeight(),300,26,alignCentre,info,ui.quiet)
  start:=s.imageIndex/6*6
  for i:=start;i<start+6&&i<len(s.images);i++{
   v:=s.images[i];x:=gridX+((i-start)%3)*tileW;y:=gridTop()+((i-start)/3)*tileH;ink:=ui.ink
   if i==s.imageIndex{ink=ui.pickInk;r:=0;if ui.rounded{r=6};box(im,x+2,y,tileW-4,tileH-2,r,ui.pick)}
-  preview(im,x+12,y+4,s.previews[imageKey(p,v,false)]);sans14.text(im,x+tileW/2,y+83,tileW-12,18,alignCentre,v.Name,ink);if s.isFavorite(v,p){box(im,x+84,y+6,20,20,10,color.RGBA{A:255});heart(im,x+94,y+17,7,white)}
+  preview(im,x+12,y+4,s.previews[imageKey(p,v,false)]);sans14.text(im,x+tileW/2,y+83,tileW-12,18,alignCentre,v.Name,ink);if p.ID=="@lockscreen"{drawLockMark(im,x+94,y+16,s.isLockscreen(p,v))}else if s.isFavorite(v,p){box(im,x+84,y+6,20,20,10,color.RGBA{A:255});heart(im,x+94,y+17,7,white)}
  }
  if len(s.images)==0{msg:="Loading…";if s.galleryError{msg="No previews"};if installed(s.dir,p)||isVirtual(p){msg="No wallpapers yet"};rowFace().text(im,viewW/2,gridTop(),300,2*tileH,alignCentre,tr(msg),ui.quiet)}
  action:="Download Pack";if s.hasOlder(p)&&!installed(s.dir,p){action="Update Pack"};if installed(s.dir,p){action="Remove Pack"}
  if isVirtual(p){action="Add to Favourites";if len(s.images)>0&&s.isFavorite(s.images[s.imageIndex],p){action="Remove from Favourites"}}
+ if p.ID=="@lockscreen"{action="Add to Lock Screen";if len(s.images)>0&&s.isLockscreen(p,s.images[s.imageIndex]){action="Remove from Lock Screen"}}
  part:=0;w:=300;action=tr(action);if s.busy=="DOWNLOADING"{part=w*int(s.progress.Load())/100;action=s.downloading()}
  if len(s.images)>0||!isVirtual(p){pill(im,(viewW-w)/2,actionTop(),w,36,part,s.busy!="DOWNLOADING",action)}
  if s.confirm{prompt(im,tr("Remove Pack?"),tr("Remove"),s.confirmRow)}

@@ -32,7 +32,7 @@ type store struct {
  gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; galleryPending bool; touchX,touchY int; touchDown bool; cacheOrder []string
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
-func (s *store) rows()[]pack{if s.tab==0{return s.packs};if s.tab==2{return s.updates()};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favourites"}},s.local...)}
+func (s *store) rows()[]pack{if s.tab==0{return s.packs};if s.tab==2{return s.updates()};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favourites"},{ID:"@lockscreen",Title:"Lock Screen Images"}},s.local...)}
 func (s *store) clamp(){n:=len(s.rows());if s.index>=n{s.index=n-1};if s.index<0{s.index=0}}
 func (s *store) start(kind string, fn func(context.Context)result){
  if s.busy!=""{return}
@@ -102,7 +102,7 @@ func (s *store) draw(im *image.RGBA){
   if i==s.index{chosenRow(im,y,rowHeight);ink,quiet=ui.pickInk,ui.pickInk}
   title,info,state:=p.Title,s.galleryInfo(p),""
   switch{
-  case isVirtual(p):title,info=tr(p.Title),countText(len(s.allImages(p.ID=="@favorites")));drawCollection(im,28,y+8,p)
+  case isVirtual(p):title,info=tr(p.Title),countText(len(s.allImages(p.ID=="@favorites")));if p.ID=="@lockscreen"{info=s.lockscreenInfo()};drawCollection(im,28,y+8,p)
   case installed(s.dir,p):state=tr("Installed")
   case s.hasOlder(p):state=tr("Update")
   }
@@ -122,6 +122,7 @@ func countText(n int)string{if n==1{return "1 "+tr("wallpaper")};return fmt.Spri
 func drawCollection(im *image.RGBA,x,y int,p pack){
  rect(im,x,y,94,80,ui.rest)
  if p.ID=="@favorites"{heart(im,x+47,y+40,18,ui.ink);return}
+ if p.ID=="@lockscreen"{box(im,x+24,y+16,46,48,6,ui.ink);box(im,x+28,y+20,38,32,2,ui.rest);rect(im,x+40,y+56,14,3,ui.rest);return}
  for i:=0;i<4;i++{rect(im,x+30+i%2*18,y+24+i/2*17,15,14,ui.ink)}
 }
 func (s *store) handle(e event,w *wheelMotion)bool{

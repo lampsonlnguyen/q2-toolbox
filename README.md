@@ -13,7 +13,7 @@ Download `wallpapers.zip` from the card app release, extract it at the SD card r
 - Tap a row to select; tap the selected row to act.
 - Play/Pause in the store, or Refresh Catalog in Settings, fetches the catalog; Return backs out or cancels a download. In a full-screen preview, wheel, side buttons or horizontal swipes browse images. Centre shows the temporary name overlay. Installed collections work offline. Remote full-screen previews use 188 × 160 images scaled to the display; installed previews use native resolution. The app looks as Q2 Pod does: it reads the theme, its accent, Light Mode and Rounded Corners, a card theme under Minimal and Modern, and Q2_POPUP for its prompts, in the firmware's typefaces.
 
-Ambient reads completed shared packs automatically at launch and when opening its wallpaper picker. The firmware's own native lock-screen images at the top level of `lockscreenimage/` are not scanned or modified by the downloader or Ambient. Only the managed `packs/` subtree is used; the ZIP is staged and validated before it becomes visible. Other apps can read the same managed directories without maintaining their own copy.
+Ambient reads completed shared packs automatically at launch and when opening its wallpaper picker. The downloader never modifies native lock-screen images except through the explicit Lock Screen Images export action; Ambient does not modify them. Only the managed `packs/` subtree is used; the ZIP is staged and validated before it becomes visible. Other apps can read the same managed directories without maintaining their own copy.
 
 ## Download wallpapers
 
@@ -193,3 +193,7 @@ New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV 
 ### Clickwheel sensitivity
 
 The app reads Q2 Pod's `[Q2POD] WHEELSENSITIVITY` at launch (default 50%, 28 raw units per step). Raw travel is accumulated using the same 140 ms idle reset as Ambient, discarding partial travel on reversal or button/touch input. Timing uses datagram arrival, not rendering time; partial movement does not trigger a redraw. No extra acceleration is applied to menus or wallpaper galleries.
+
+### Lock Screen Images
+
+Open My Wallpapers → Lock Screen Images to browse downloaded artwork. Highlight an image and press Play/Pause or tap Add to Lock Screen to export a full-resolution 375 × 320 PNG. Selected images have a check mark; repeat to remove the app-owned export. Centre opens a full-screen preview, where Play/Pause also toggles the selection. Select up to five custom pictures total, including any existing manual PNG/JPG files. The app never overwrites manual files or changes the currently selected firmware lock screen. After exporting, open Q2 Pod's Lock Screen settings and choose a picture. Exports remain independent of downloaded packs; removing a pack does not delete its exported lock-screen image. Exports whose source is no longer installed can be removed manually from the card's lockscreenimage folder.

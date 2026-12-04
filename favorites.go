@@ -1,6 +1,6 @@
 package main
 import("bufio";"fmt";"os";"path/filepath";"sort";"strings";"time")
-func isVirtual(p pack)bool{return p.ID=="@all"||p.ID=="@favorites"}
+func isVirtual(p pack)bool{return p.ID=="@all"||p.ID=="@favorites"||p.ID=="@lockscreen"}
 // Stable references survive pack updates: pack ID + image ID, never an absolute path.
 func favoriteKey(p pack,v wallImage)string{if v.Owner!=nil{p=*v.Owner};return p.ID+"/"+v.ID}
 func loadFavorites(dir string)map[string]bool{
