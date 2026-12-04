@@ -2,6 +2,14 @@ package main
 
 import (
  "bufio"
+ "bytes"
+ "context"
+ "crypto/sha256"
+ "encoding/hex"
+ "encoding/json"
+ "errors"
+ "fmt"
+ "net/http"
  "encoding/binary"
  "os"
  "path/filepath"
@@ -13,6 +21,9 @@ import (
 
 var languageLabels=map[string]string{}
 var languageGlyphs []byte
+const uiBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-books-fonts/main/ui/"
+func uiDir(root string)string{return filepath.Join(root,"q2-resources","ui")}
+func mediaRoot()string{if p:=os.Getenv("Q2_CARD");p!=""{return p};return "/mnt/mmc"}
 const glyphRows=21 // of 16 pixels, two bits each
 const glyphStride=3+4*glyphRows
 var langCode=regexp.MustCompile("^[A-Za-z_]{2,11}$")
@@ -48,6 +59,8 @@ func initLanguage(config string){
  if exe,e:=os.Executable();e==nil{languageGlyphs=loadGlyphs(filepath.Join(filepath.Dir(exe),"ui-glyphs.bin"))}
  code:=systemLanguage(config);if code==""||strings.EqualFold(code,"en"){return}
  languageLabels=parseLabels(filepath.Join(filepath.Dir(config),"q2-lang-"+code+".tsv"))
+ for k,v:=range parseLabels(filepath.Join(uiDir(mediaRoot()),code+".tsv")){languageLabels[k]=v}
+ if g:=loadGlyphs(filepath.Join(uiDir(mediaRoot()),"ui-glyphs.bin"));g!=nil{languageGlyphs=g}
 }
 func tr(s string)string{
  if t,ok:=languageLabels[strings.ToUpper(s)];ok{
@@ -63,4 +76,30 @@ func scriptGlyph(gs []glyph,ch rune)[]glyph{
  g:=glyph{w:16,advance:int(b[2]),alpha:make([]byte,16*glyphRows)}
  for i:=range g.alpha{g.alpha[i]=b[3+i/4]>>(2*(i%4))&3*85}
  return append(gs,g)
+}
+
+/* The language pack is text only; the source catalog supplies a digest.
+ * Cache replacement happens only after every downloaded byte is checked. */
+type uiLanguageEntry struct{Code string `json:"code"`;Path string `json:"path"`;SHA256 string `json:"sha256"`}
+type uiLanguageCatalog struct{Schema int `json:"schema"`;Languages []uiLanguageEntry `json:"languages"`}
+func updateLanguage(ctx context.Context,c *http.Client,root,code string)error{
+ if !langCode.MatchString(code)||strings.EqualFold(code,"en"){return errors.New("No additional language needed")}
+ var b bytes.Buffer
+ if _,e:=fetch(ctx,c,uiBase+"catalog.json",&b,65536,nil);e!=nil{return e}
+ var cat uiLanguageCatalog
+ if e:=json.Unmarshal(b.Bytes(),&cat);e!=nil||cat.Schema!=1{return errors.New("Invalid UI catalog")}
+ for _,p:=range cat.Languages{
+  if p.Code!=code{continue}
+  if p.Path!="translations/"+code+".tsv"{return errors.New("Invalid language path")}
+  b.Reset()
+  if _,e:=fetch(ctx,c,uiBase+p.Path,&b,256*1024,nil);e!=nil{return e}
+  digest:=sha256.Sum256(b.Bytes())
+  if len(p.SHA256)!=64||hex.EncodeToString(digest[:])!=p.SHA256{return errors.New("Language checksum mismatch")}
+  d:=uiDir(root);if e:=os.MkdirAll(d,0755);e!=nil{return e}
+  f,e:=os.CreateTemp(d,".language-");if e!=nil{return e};name:=f.Name();defer os.Remove(name)
+  _,e=f.Write(b.Bytes());ce:=f.Close();if e!=nil{return e};if ce!=nil{return ce}
+  if len(parseLabels(name))==0{return errors.New("Empty or invalid translations")}
+  return os.Rename(name,filepath.Join(d,code+".tsv"))
+ }
+ return fmt.Errorf("Language resources unavailable: %s",code)
 }
