@@ -146,7 +146,6 @@ func (s *store) handle(e event,w *wheelMotion)bool{
  return false
 }
 func main(){
- if len(os.Args)==2&&os.Args[1]=="--update-language"{ctx,cancel:=context.WithTimeout(context.Background(),45*time.Second);defer cancel();if e:=updateLanguage(ctx,client(),mediaRoot(),systemLanguage(configFile));e!=nil{log.Print(e);os.Exit(1)};return}
  ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())
  initLanguage(configFile)
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
@@ -172,7 +171,6 @@ func main(){
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
-   case "LANGUAGE":if r.err!=nil{s.message="Language update failed";log.Print(r.err)}else{initLanguage(configFile);s.message="Language updated"}
    case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
    case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}

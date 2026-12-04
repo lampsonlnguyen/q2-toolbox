@@ -193,7 +193,3 @@ New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV 
 ### Clickwheel sensitivity
 
 The app reads Q2 Pod's `[Q2POD] WHEELSENSITIVITY` at launch (default 50%, 28 raw units per step). Raw travel is accumulated using the same 140 ms idle reset as Ambient, discarding partial travel on reversal or button/touch input. Timing uses datagram arrival, not rendering time; partial movement does not trigger a redraw. No extra acceleration is applied to menus or wallpaper galleries.
-
-### Shared UI languages
-
-Settings → Update Language downloads the system-selected language from q2-books-fonts, verifies its SHA-256 catalog digest, and saves the TSV atomically under `/mnt/mmc/q2-resources/ui/`. It overrides only matching firmware labels. English and bundled glyphs remain available offline. `--update-language` is a noninteractive helper for Ambient; it does not open the framebuffer or input socket. Vietnamese is the initial additional pack.

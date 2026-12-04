@@ -2,7 +2,6 @@ package main
 
 import (
  "fmt"
- "context"
  "image"
  "os"
  "path/filepath"
@@ -65,7 +64,7 @@ func(s *store)openSettings(){
  if s.busy!=""{s.message="Wait for the one in progress";return}
  s.settings=true;s.settingsRow=0;s.confirm=false;s.storage=s.measureStorage();s.message=""
 }
-var settingsRows=[...]string{"Refresh Catalog","Clear Preview Cache","Update Language"}
+var settingsRows=[...]string{"Refresh Catalog","Clear Preview Cache"}
 func settingsTop()int{return barHeight()+128}
 func(s *store)drawSettings(im *image.RGBA){
  titleBar(im,tr("Settings"))
@@ -76,18 +75,16 @@ func(s *store)drawSettings(im *image.RGBA){
   sans14.text(im,rowX(),y,160,28,alignLeft,tr(v[0]),ui.quiet);sans14.text(im,viewW-36,y,150,28,alignRight,v[1],ui.ink)
  }
  for i,v:=range settingsRows{
-  y,ink:=settingsTop()+i*settingsRowHeight(),ui.ink
-  if i==s.settingsRow{chosenRow(im,y,settingsRowHeight());ink=ui.pickInk}
-  rowFace().text(im,rowX(),y,280,settingsRowHeight(),alignLeft,tr(v),ink)
+  y,ink:=settingsTop()+i*pageRow(),ui.ink
+  if i==s.settingsRow{chosenRow(im,y,pageRow());ink=ui.pickInk}
+  rowFace().text(im,rowX(),y,280,pageRow(),alignLeft,tr(v),ink)
  }
- sans14.text(im,viewW/2,settingsTop()+3*settingsRowHeight(),300,24,alignCentre,tr(s.message),ui.quiet)
+ sans14.text(im,viewW/2,settingsTop()+2*pageRow(),300,42,alignCentre,tr(s.message),ui.quiet)
  if s.confirm{prompt(im,tr("Clear Preview Cache?"),tr("Clear"),s.confirmRow)}
 }
 func pageRow()int{return byTheme(48,32)}
-func settingsRowHeight()int{return 36}
 func(s *store)settingsAction(){
- if s.busy!=""{return}
- switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.ask();case 2:s.message="Updating language…";s.start("LANGUAGE",func(ctx context.Context)result{return result{err:updateLanguage(ctx,s.c,s.root,systemLanguage(configFile))}})}
+ switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.ask()}
 }
 func(s *store)clearCache(){
  _,e:=cacheFiles(s.cache,true)
@@ -99,6 +96,6 @@ func(s *store)handleSettings(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.settings=false;return false}
  if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{s.settingsAction();return false}
  if e.kind=='w'{s.settingsRow=min(max(s.settingsRow+w.eventSteps(e),0),len(settingsRows)-1)}
- if e.kind=='t'&&e.act=='u'&&e.y>=settingsTop()&&e.y<settingsTop()+len(settingsRows)*settingsRowHeight(){s.settingsRow=(e.y-settingsTop())/settingsRowHeight();s.settingsAction()}
+ if e.kind=='t'&&e.act=='u'&&e.y>=settingsTop()&&e.y<settingsTop()+len(settingsRows)*pageRow(){s.settingsRow=(e.y-settingsTop())/pageRow();s.settingsAction()}
  return false
 }
