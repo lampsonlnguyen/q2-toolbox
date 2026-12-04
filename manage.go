@@ -7,7 +7,6 @@ import (
  "path/filepath"
  "strings"
  "syscall"
- "time"
 )
 
 func(s *store)hasOlder(p pack)bool{
