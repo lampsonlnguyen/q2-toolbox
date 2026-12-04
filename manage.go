@@ -95,7 +95,7 @@ func(s *store)handleSettings(e event,w *wheelMotion)bool{
  if s.confirm{if s.prompted(e,w){s.clearCache()};return false}
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.settings=false;return false}
  if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{s.settingsAction();return false}
- if e.kind=='w'{s.settingsRow=min(max(s.settingsRow+w.steps(e.code,time.Now()),0),len(settingsRows)-1)}
+ if e.kind=='w'{s.settingsRow=min(max(s.settingsRow+w.eventSteps(e),0),len(settingsRows)-1)}
  if e.kind=='t'&&e.act=='u'&&e.y>=settingsTop()&&e.y<settingsTop()+len(settingsRows)*pageRow(){s.settingsRow=(e.y-settingsTop())/pageRow();s.settingsAction()}
  return false
 }

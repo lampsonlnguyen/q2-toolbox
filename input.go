@@ -33,6 +33,7 @@ type event struct {
 	code int  // key code, or wheel travel
 	x, y int
 	raw  []byte
+	at   time.Time // arrival time, independent of rendering or network work
 }
 
 func parseEvent(b []byte) (event, bool) {
@@ -110,6 +111,7 @@ func (in *input) read() {
 			return
 		}
 		ev, ok := parseEvent(buf[:n])
+		ev.at = time.Now()
 		if !ok {
 			continue
 		}
@@ -141,7 +143,7 @@ func (in *input) close() {
 const (
 	wheelFine    = 16
 	wheelDefault = 28 * wheelFine // Q2 Pod's travel per tick at 50%
-	wheelIdle    = time.Second
+	wheelIdle    = 140 * time.Millisecond
 )
 
 // wheelUnits reads Q2 Pod's saved sensitivity, using its rounding and default.
@@ -178,20 +180,34 @@ type wheelMotion struct {
 	units int
 	carry int
 	last  time.Time
+	lastSteps int
 }
 
 // Card games receive raw travel without wheel lift events. Discard the carry
 // after an idle gap or on reversal. Clockwise ticks advance the selection.
+func (w *wheelMotion) reset() { w.carry=0; w.last=time.Time{}; w.lastSteps=0 }
+
+func (w *wheelMotion) eventSteps(e event) int {
+	now:=e.at
+	if now.IsZero(){now=time.Now()}
+	return w.steps(e.code,now)
+}
+
 func (w *wheelMotion) steps(travel int, now time.Time) int {
+	w.lastSteps=0
 	if travel == 0 {
 		return 0
 	}
-	if now.Sub(w.last) >= wheelIdle || (travel^w.carry) < 0 {
+	if w.units<=0 {w.units=wheelDefault}
+	if w.last.IsZero() || now.Sub(w.last) > wheelIdle || (w.carry!=0 && (travel^w.carry)<0) {
 		w.carry = 0
 	}
 	w.last = now
+	// A datagram cannot represent more than one full turn for menu purposes.
+	if travel>200 {travel=200};if travel< -200 {travel=-200}
 	w.carry += travel * wheelFine
 	ticks := w.carry / w.units
 	w.carry %= w.units
-	return -ticks
+	w.lastSteps=-ticks
+	return w.lastSteps
 }

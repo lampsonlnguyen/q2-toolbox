@@ -126,7 +126,7 @@ func (s *store) handleGallery(e event,w *wheelMotion)bool{
   if s.full{s.full=false;s.reveal=time.Time{};return false}
   s.closeGallery();return false
  }
- if e.kind=='w'{s.moveImage(w.steps(e.code,time.Now()))}
+ if e.kind=='w'{s.moveImage(w.eventSteps(e))}
  if e.kind=='k'&&e.act=='u'{switch e.code{
  case keyPrev:s.moveImage(-1)
  case keyNext:s.moveImage(1)

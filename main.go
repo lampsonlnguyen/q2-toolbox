@@ -66,7 +66,7 @@ func (s *store) ask(){s.confirm,s.confirmRow,s.pressed=true,0,-1}
 // prompted takes an event while a prompt is up; true when the act was chosen.
 func (s *store) prompted(e event,w *wheelMotion)bool{
  switch{
- case e.kind=='w':s.confirmRow=min(max(s.confirmRow+w.steps(e.code,time.Now()),0),1)
+ case e.kind=='w':s.confirmRow=min(max(s.confirmRow+w.eventSteps(e),0),1)
  case e.kind=='k'&&e.act=='u'&&e.code==keyReturn:s.confirm=false
  case e.kind=='k'&&e.act=='u'&&e.code==keyCentre:s.confirm=false;return s.confirmRow==1
  case e.kind=='t'&&e.act=='d':s.pressed=promptRow(e.x,e.y)
@@ -129,7 +129,7 @@ func (s *store) handle(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
   if s.busy=="PREVIEW"{s.pending=nil;s.cancel();return true};if s.busy!=""{s.cancel();s.message="Cancelling…";return false};return true
  }
- if e.kind=='w'{s.index+=w.steps(e.code,time.Now());s.clamp()}
+ if e.kind=='w'{s.index+=w.eventSteps(e);s.clamp()}
  if e.kind=='k'&&e.act=='u'{switch e.code{
  case keyCentre:s.selectPack()
  case keyPlay:if s.busy=="PREVIEW"{s.cancel()}else{s.refresh()}
@@ -163,7 +163,11 @@ func main(){
   select{
   case <-sig:if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return
   case e:=<-in.errs:log.Print(e);if s.cancel!=nil{s.cancel()};return
-  case e:=<-in.events:if s.handle(e,&w){return};dirty=true
+  case e:=<-in.events:
+   if e.kind=='k'||e.kind=='t'{w.reset()}
+   if e.kind=='w'{w.lastSteps=0}
+   if s.handle(e,&w){return}
+   if e.kind!='w'||w.lastSteps!=0{dirty=true}
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{

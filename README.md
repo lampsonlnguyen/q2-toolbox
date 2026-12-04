@@ -189,3 +189,7 @@ Wallpapers reads `[Q2POD] LANG` from `/mnt/data/config.ini` and loads exact shar
 ## RGBA8888 packs (protocol v2)
 
 New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV fields. Versions begin `2-` and full images end `.rgba8888`: 375 × 320, 480,000 bytes, row-major R,G,B,A bytes, opaque alpha 255. Archive limit 16 MiB; 24 images maximum. Collection covers and individual previews stay RGB565. The old `catalog.txt` remains frozen for v1 clients. Existing installed v1 packs remain readable; installing a v2 update retires safe older versions and preserves stable favorites. Native custom lock-screen picker expects image files, not a guaranteed raw-file interface; export PNG for firmware selection. Converter accepts `.rgba8888` output.
+
+### Clickwheel sensitivity
+
+The app reads Q2 Pod's `[Q2POD] WHEELSENSITIVITY` at launch (default 50%, 28 raw units per step). Raw travel is accumulated using the same 140 ms idle reset as Ambient, discarding partial travel on reversal or button/touch input. Timing uses datagram arrival, not rendering time; partial movement does not trigger a redraw. No extra acceleration is applied to menus or wallpaper galleries.
