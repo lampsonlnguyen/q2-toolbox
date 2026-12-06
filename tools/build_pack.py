@@ -12,6 +12,8 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_V1_IMAGES = 24
+MAX_V2_IMAGES = 40
 
 def token(s):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", s) or ".." in s:
@@ -22,13 +24,13 @@ def slug(s):
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
     return token(re.sub(r"[^a-z0-9]+", "-", s).strip("-"))
 
-def sources(folder):
+def sources(folder, limit=MAX_V2_IMAGES):
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError(f"Invalid collection folder: {folder}")
     paths = sorted((p for p in folder.iterdir() if p.suffix.lower() in SUFFIXES),
                    key=lambda p: p.name.casefold())
-    if not 1 <= len(paths) <= 24:
-        raise ValueError(f"{folder}: expected 1–24 images")
+    if not 1 <= len(paths) <= limit:
+        raise ValueError(f"{folder}: expected 1–{limit} images")
     if any(p.is_symlink() or not p.is_file() for p in paths):
         raise ValueError("Only regular image files are permitted")
     stems = [slug(p.stem) for p in paths]
@@ -56,8 +58,8 @@ def build(folder, pack, version, title, tag, root=ROOT):
     pack, version, tag = map(token, (pack, version, tag))
     if not title or len(title.encode()) > 120 or any(ord(c)<32 or ord(c)==127 for c in title):
         raise ValueError("Invalid title")
-    items = sources(folder)
     rgba = version.startswith("2-")
+    items = sources(folder, MAX_V2_IMAGES if rgba else MAX_V1_IMAGES)
     ext = ".rgba8888" if rgba else ".rgb565"
     out = root/"dist"/(pack+".zip")
     out.parent.mkdir(parents=True, exist_ok=True)

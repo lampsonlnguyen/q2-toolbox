@@ -150,7 +150,7 @@ Run converter tests with `python3 -m unittest discover -s tools -p 'test_convert
 
 ## Automatically publish collections
 
-Add PNG, JPEG or WebP images to a collection folder under `packs/` (for example `packs/World Travel/`) and push to main. The **Publish wallpaper collections** workflow builds changed collections, generates individual and cover previews, publishes immutable data-only GitHub releases and verifies their ZIP digests before committing the catalog and previews. Existing unchanged packs are reused. Folder names remain display titles; normalized IDs such as `world-travel` are used in URLs. Each collection may contain 1–24 images; names must be unique after normalization. Use the Actions workflow's manual Run workflow button to retry a failed publication. A non-fast-forward catalog push fails safely; rerun against the latest main.
+Add PNG, JPEG or WebP images to a collection folder under `packs/` (for example `packs/World Travel/`) and push to main. The **Publish wallpaper collections** workflow builds changed collections, generates individual and cover previews, publishes immutable data-only GitHub releases and verifies their ZIP digests before committing the catalog and previews. Existing unchanged packs are reused. Folder names remain display titles; normalized IDs such as `world-travel` are used in URLs. Each v2 collection may contain 1–40 images; names must be unique after normalization. Use the Actions workflow's manual Run workflow button to retry a failed publication. A non-fast-forward catalog push fails safely; rerun against the latest main.
 
 Content releases use `pack-<id>-<version>` tags and do not replace the latest card app release. Versions are derived from the source fingerprint. Old released packs and previews remain available, but removed source collections disappear from the current catalog on successful publication.
 
@@ -188,7 +188,7 @@ Wallpapers reads `[Q2POD] LANG` from `/mnt/data/config.ini` and loads exact shar
 
 ## RGBA8888 packs (protocol v2)
 
-New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV fields. Versions begin `2-` and full images end `.rgba8888`: 375 × 320, 480,000 bytes, row-major R,G,B,A bytes, opaque alpha 255. Archive limit 16 MiB; 24 images maximum. Collection covers and individual previews stay RGB565. The old `catalog.txt` remains frozen for v1 clients. Existing installed v1 packs remain readable; installing a v2 update retires safe older versions and preserves stable favorites. Native custom lock-screen picker expects image files, not a guaranteed raw-file interface; export PNG for firmware selection. Converter accepts `.rgba8888` output.
+New clients fetch `catalog-v2.txt` (`AMBIENT-PACKS-2`), with the same seven TSV fields. Versions begin `2-` and full images end `.rgba8888`: 375 × 320, 480,000 bytes, row-major R,G,B,A bytes, opaque alpha 255. A v2 pack can contain up to 40 images and its ZIP can be at most 16 MiB. A full 40-image pack expands to 19,200,000 bytes. Collection covers and individual previews stay RGB565. The old `catalog.txt` remains frozen for v1 clients. Existing installed v1 packs remain readable; installing a v2 update retires safe older versions and preserves stable favorites. Native custom lock-screen picker expects image files, not a guaranteed raw-file interface; export PNG for firmware selection. Converter accepts `.rgba8888` output.
 
 ### Clickwheel sensitivity
 

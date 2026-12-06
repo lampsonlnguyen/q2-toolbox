@@ -30,6 +30,8 @@ var bundledV2 []byte
 
 const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
 const releaseBase = "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
+const maxV1Images = 24
+const maxV2Images = 40
 const maxZip = 16*1024*1024
 const rgbaBytes = 375*320*4
 func rgbaPack(p pack)bool{return strings.HasPrefix(p.Version,"2-")}
@@ -53,8 +55,8 @@ func parseCatalog(data []byte) ([]pack,error) {
   if line=="" || strings.HasPrefix(line,"#") { continue }
   f:=strings.Split(line,"\t"); if len(f)!=7 {return nil,errors.New("Invalid catalog row")}
   n,e1:=strconv.Atoi(f[3]); z,e2:=strconv.Atoi(f[4])
-  if !token(f[0]) || !token(f[2]) || !token(f[6]) || len(f[1])==0 || len(f[1])>120 || strings.ContainsAny(f[1],"\x00\r\n") || seen[strings.ToLower(f[0])] || !digestRE.MatchString(f[5]) || e1!=nil || e2!=nil || n<1 || n>24 || z<1 || z>maxZip || len(packs)>=64 { return nil,errors.New("Invalid catalog entry") }
-  if header=="AMBIENT-PACKS-1"&&(strings.HasPrefix(f[2],"2-")||z>8*1024*1024){return nil,errors.New("Unsupported legacy pack")}
+  if !token(f[0]) || !token(f[2]) || !token(f[6]) || len(f[1])==0 || len(f[1])>120 || strings.ContainsAny(f[1],"\x00\r\n") || seen[strings.ToLower(f[0])] || !digestRE.MatchString(f[5]) || e1!=nil || e2!=nil || n<1 || n>maxV2Images || z<1 || z>maxZip || len(packs)>=64 { return nil,errors.New("Invalid catalog entry") }
+  if header=="AMBIENT-PACKS-1"&&(strings.HasPrefix(f[2],"2-")||n>maxV1Images||z>8*1024*1024){return nil,errors.New("Unsupported legacy pack")}
   if header=="AMBIENT-PACKS-2"&&!strings.HasPrefix(f[2],"2-"){return nil,errors.New("Unsupported v2 pack")}
   seen[strings.ToLower(f[0])]=true
   packs=append(packs,pack{f[0],f[1],f[2],f[5],f[6],n,z})
