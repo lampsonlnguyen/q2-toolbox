@@ -1,6 +1,6 @@
 AMBIENT-PACKS-2
 # Published packs only.
-anime-girls	Anime Girls	2-9f72ab28c43bdce4	12	4282923	81d2e700a5ab956b8d25ff51b5dca28d795ebdf1fe703bac4939b7ab9550df48	pack-anime-girls-2-9f72ab28c43bdce4
+anime-girls	Anime Girls	2-10f0489ff38a55ac	40	14110876	04e9c57e208bdb22d52f3c58d5e522dbec51cc9cc87c8cb9f79cefc2817ec247	pack-anime-girls-2-10f0489ff38a55ac
 buddies	Buddies	2-52ff9e06da3dbe9c	9	3002738	831345c41ec1b93b4de00cda8c9a651751984ca23de9ed66ea7b28a74ad347f4	pack-buddies-2-52ff9e06da3dbe9c
 japan	Japan	2-0de4e64e3ea7b2f8	4	1482327	1d4ee2d131b004fe4cadbd736a72d0608bd4fb5dca5d193a2ff0d12c2babbeac	pack-japan-2-0de4e64e3ea7b2f8
 mountains	Mountains	2-228eae49ea6dee6e	11	3860962	3ecdb890db21e102457a01b243503e04d4cfc15737542d9ebc2886df0b668174	pack-mountains-2-228eae49ea6dee6e
