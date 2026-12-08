@@ -1,13 +1,13 @@
 package main
 import("image";"image/draw";"path/filepath")
-var toolboxSections=[]string{"Wallpapers","Fonts","Now Playing Backgrounds","Boot Animations"}
-const toolboxRow=52
+var toolboxSections=[]string{"Wallpapers","Lock Screen","Fonts","Now Playing Backgrounds","Boot Animations"}
+const toolboxRow=46
 func(s *store) drawHome(im *image.RGBA){
  titleBar(im,"Toolbox")
  for i,label:=range toolboxSections{y:=barHeight()+12+i*toolboxRow;ink:=ui.ink;if i==s.homeIndex{chosenRow(im,y,toolboxRow);ink=ui.pickInk};rowFace().text(im,rowX(),y,295,toolboxRow,alignLeft,tr(label),ink);chevron(im,y+toolboxRow/2,i==s.homeIndex,ink)}
- sans14.text(im,viewW/2,barHeight()+226,320,30,alignCentre,"Customize your Q2",ui.quiet)
+ sans14.text(im,viewW/2,barHeight()+246,320,30,alignCentre,"Customize your Q2",ui.quiet)
 }
-func(s *store) openSection(){s.home=false;switch s.homeIndex{case 0:s.changeTab(0);if s.c!=nil{s.refresh()};case 1:s.openCustom(customFont);case 2:s.openCustom(customBG);case 3:s.changeTab(3)}}
+func(s *store) openSection(){s.home=false;switch s.homeIndex{case 0:s.changeTab(0);if s.c!=nil{s.refresh()};case 1:s.changeTab(1);s.openGallery(pack{ID:"@lockscreen",Title:"Lock Screen Images"});case 2:s.openCustom(customFont);case 3:s.openCustom(customBG);case 4:s.changeTab(3)}}
 func(s *store) handleHome(e event,w *wheelMotion)bool{
  if e.kind=='w'{s.homeIndex=min(max(s.homeIndex+w.eventSteps(e),0),len(toolboxSections)-1)}
  if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:return true;case keyPrev:s.homeIndex=max(0,s.homeIndex-1);case keyNext:s.homeIndex=min(len(toolboxSections)-1,s.homeIndex+1);case keyCentre:s.openSection()}}

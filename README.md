@@ -1,11 +1,15 @@
 # Q2 Toolbox
 
-Central customization app: Wallpapers, Fonts, Now Playing Backgrounds and Boot Animations.
+Central customization app: Wallpapers, Lock Screen, Fonts, Now Playing Backgrounds and Boot Animations.
 
 
 A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). These wallpapers are intended for **any Q2 card app**, including [Q2 Ambient](https://github.com/lampsonlnguyen/q2-ambient), music players, clocks, games, screensavers and other applications that support custom backgrounds.
 
 The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
+
+## Lock Screen
+
+Open **Lock Screen** from the Toolbox home menu to preview downloaded wallpapers and add or remove them from the firmware lock screen rotation. The five-image limit includes manually installed images; Toolbox only removes its own exports. Back returns to Toolbox.
 
 ## Fonts and Now Playing backgrounds
 

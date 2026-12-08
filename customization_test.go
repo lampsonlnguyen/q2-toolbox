@@ -20,8 +20,16 @@ func TestCustomSelection(t *testing.T){
  if n,e:=selected(root,customBG);n!=""||e!=nil{t.Fatal(n,e)}
 }
 func TestToolboxNavigation(t *testing.T){
- s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=1;s.press(keyCentre)
+ s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=2;s.press(keyCentre)
  if s.custom!=customFont||s.home{t.Fatal("font screen")};s.press(keyReturn);if !s.home{t.Fatal("return home")}
- s.homeIndex=2;s.press(keyCentre);if s.custom!=customBG{t.Fatal("background screen")}
+ s.homeIndex=3;s.press(keyCentre);if s.custom!=customBG{t.Fatal("background screen")}
  s.press(keyReturn);s.homeIndex=0;s.press(keyCentre);if s.home||s.tab!=0{t.Fatal("wallpapers")}
+}
+
+func TestLockScreenSection(t *testing.T){
+ s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=1;s.press(keyCentre)
+ if s.home||s.gallery==nil||s.gallery.ID!="@lockscreen"||len(s.images)!=8{t.Fatal("lock screen gallery")}
+ s.press(keyPlay);if s.lockscreenInfo()!="1 / 5 lock screen images"{t.Fatal(s.lockscreenInfo())}
+ s.press(keyPlay);if s.lockscreenInfo()!="0 / 5 lock screen images"{t.Fatal(s.lockscreenInfo())}
+ s.press(keyReturn);if !s.home||s.gallery!=nil{t.Fatal("return to Toolbox")}
 }

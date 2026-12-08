@@ -34,7 +34,7 @@ type store struct {
  gallery *pack; images []wallImage; imageIndex int; full bool; reveal time.Time; galleryError bool; galleryPending bool; touchX,touchY int; touchDown bool; cacheOrder []string
 }
 func key(p pack)string{return p.ID+"-"+p.Version}
-func (s *store) rows()[]pack{if s.tab==0{return s.packs};if s.tab==2{return s.updates()};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favourites"},{ID:"@lockscreen",Title:"Lock Screen Images"}},s.local...)}
+func (s *store) rows()[]pack{if s.tab==0{return s.packs};if s.tab==2{return s.updates()};return append([]pack{{ID:"@all",Title:"All Wallpapers"},{ID:"@favorites",Title:"Favourites"}},s.local...)}
 func (s *store) clamp(){n:=len(s.rows());if s.index>=n{s.index=n-1};if s.index<0{s.index=0}}
 func (s *store) start(kind string, fn func(context.Context)result){
  if s.busy!=""{return}
