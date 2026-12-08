@@ -4,6 +4,8 @@ A centralized customization card app for the Shanling Q2 running [Q2 Pod](https:
 
 **Current beta: [v0.1.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.1.0-beta.1)** — automated tests, MIPS build and package checks passed. Physical-device validation of the integrated beta is still required.
 
+See the [development roadmap](ROADMAP.md) for planned features and validation priorities.
+
 ## Features
 
 | Menu | Functionality |
@@ -85,6 +87,8 @@ Folders are created when opening the customization menu. Use Play/Pause to resca
 ### Change the system font
 
 Open Fonts, select a font with Centre, exit Toolbox and open **Library → Apps → Toolbox Apply**. The firmware restarts with the saved selection. Select Stock to restore the original font, then run the helper again. Font validation checks the TrueType header and required tables; it is not a guarantee of complete glyph coverage or font safety.
+
+TrueType files must be no larger than 8 MiB. OpenType/CFF and font collections are not supported. The selected filename is stored in `.toolbox/active_fonts.txt`; the helper stages the font in `/tmp/q2-toolbox-custom/font.ttf` and bind-mounts it over `/release/assets/default/raw/fonts/default.ttf`. This does not replace independent card apps' baked fonts. The mount is temporary and must be reapplied after reboot.
 
 ### Change the Now Playing background
 
