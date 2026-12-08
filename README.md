@@ -133,6 +133,35 @@ SD card/
 
 To uninstall safely, restore Stock for both system customization categories, run Toolbox Apply, and set Boot to back to Q2 Pod before removing the app/helper directories. Shared artwork, favourites, exported lock screens and downloaded animations remain independent of Toolbox.
 
+## Planned integrated customization (Beta 2)
+
+Beta 1 still uses the separate optional Toolbox Apply card app. This design is proposed, not yet implemented or released. Firmware-side work is tracked in [Q2 Pod PR #724](https://github.com/DiamondBond/q2-pod/pull/724), alongside the startup GIF feature.
+
+The goal is one installation ZIP and one visible Toolbox entry, with two internal execution roles:
+
+- **Toolbox:** normal card-app mode with Wi-Fi for browsing, downloads and previews.
+- **Internal apply helper:** firmware-managed takeover mode for local system changes, without a separate user-facing app or installation step.
+
+Users should be able to select and apply fonts, Now Playing backgrounds, lock screens and startup animations directly in Toolbox. The proposed firmware request saves playback state, stops the UI and conflicting services cleanly, runs the helper, and restarts Q2 Pod when it exits. The firmware restores the prior Wi-Fi preference. Changes that do not need a restart should avoid one where supported.
+
+### Firmware integration and security
+
+The existing [takeover mechanism](https://github.com/DiamondBond/q2-pod/blob/main/docs/boot.md#apps-that-take-over-the-device) starts takeover apps through firmware navigation and disables Wi-Fi. Hidden takeover apps still appear in Boot to; hiding the existing helper or launching it as a child process is not a supported handover.
+
+The proposed API must be generic, require explicit user authorization, validate the requesting app and registered helper, reject arbitrary executable paths and shell commands, and preserve watchdog, playback and service lifecycle handling. Toolbox must not forcibly kill demo or bypass firmware handover. Missing helpers, invalid requests and unsupported firmware must fail safely. Exact API syntax and minimum firmware version remain pending upstream implementation.
+
+### Compatibility and migration
+
+Until firmware support is available, follow the Beta 1 instructions above. Existing wallpaper packs, favourites and content endpoints remain unchanged. The integrated package should preserve saved customizations, safely retire the separate helper entry and avoid changing Boot to preferences without consent. Automatic reapplication after cold boot needs a supported firmware lifecycle hook or equivalent; temporary bind mounts alone do not persist across power cycles.
+
+### Acceptance tests
+
+- One visible Toolbox entry and one ZIP; no separate helper in Apps or Boot to.
+- Wi-Fi downloads before and after handover; offline application of downloaded assets.
+- Direct activation and restoration of all four customization categories; invalid assets leave previous settings intact.
+- Safe firmware return, playback recovery, missing-helper and interrupted-operation recovery, and compatibility with existing takeover apps.
+- Physical-device validation of cold boot, repeated application and recovery before claiming integrated support.
+
 ## Repository architecture
 
 | Repository | Responsibility |
