@@ -220,3 +220,7 @@ Please report issues with firmware version, theme, reproduction steps and releva
 ## Attribution
 
 Font and Now Playing customization behavior is adapted from [q2-customizer](https://github.com/wansimon91-eng/q2-customizer), introduced to the Q2 Pod app catalog in [PR #704](https://github.com/DiamondBond/q2-pod/pull/704). See [NOTICE-customizer.txt](NOTICE-customizer.txt) and packaged font notices. Wallpaper content and artwork rights are maintained in q2-wallpapers.
+
+## Default Album Art (development)
+
+Copy trusted PNG or JPEG images (up to 8 MiB) to `.toolbox/covers/`, select one under Default Album Art, then run Toolbox Apply. The helper generates seven square default-cover sizes and temporarily bind-mounts them over existing firmware assets. Select Stock and run the helper again to remove the overlays. Physical-device asset-path verification is pending; not included in Beta 1. Failed mounting may restore stock rather than the previous custom cover.
