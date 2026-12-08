@@ -1,0 +1,27 @@
+package main
+import("bytes";"image";"image/png";"os";"path/filepath";"testing")
+func TestPatchPlayingPage(t *testing.T){
+ hdr:=make([]byte,52);copy(hdr,[]byte{0x12,0x12,0x22,0x11});tail:=[]byte("\x00child\x00tr_text\x00Hello\x00\x00")
+ raw:=append(append(hdr,[]byte("name\x00playing\x00style:normal:bg_image\x00old\x00")...),tail...)
+ got,e:=patchPlayingPage(raw);if e!=nil{t.Fatal(e)};if !bytes.HasSuffix(got,tail)||!bytes.Contains(got,[]byte("name\x00playing\x00"))||bytes.Contains(got,[]byte("\x00old\x00")){t.Fatal("layout corruption")}
+ again,e:=patchPlayingPage(got);if e!=nil||!bytes.Equal(got,again){t.Fatal("not idempotent",e)}
+ if _,e=patchPlayingPage(append(hdr,[]byte("bad")...));e==nil{t.Fatal("accepted truncated layout")}
+}
+func TestCustomSelection(t *testing.T){
+ root:=t.TempDir();if e:=initCustom(root);e!=nil{t.Fatal(e)}
+ if e:=saveSelection(root,customFont,"../bad.ttf");e==nil{t.Fatal("accepted traversal")}
+ if e:=os.WriteFile(filepath.Join(customDir(root,customFont),"bad.ttf"),[]byte("not a font"),0600);e!=nil{t.Fatal(e)}
+ if e:=saveSelection(root,customFont,"bad.ttf");e==nil{t.Fatal("accepted invalid font")}
+ var b bytes.Buffer;if e:=png.Encode(&b,image.NewRGBA(image.Rect(0,0,20,10)));e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(customDir(root,customBG),"Test.png"),b.Bytes(),0600);e!=nil{t.Fatal(e)}
+ if e:=saveSelection(root,customBG,"Test.png");e!=nil{t.Fatal(e)}
+ if n,e:=selected(root,customBG);n!="Test.png"||e!=nil{t.Fatal(n,e)}
+ if e:=saveSelection(root,customBG,"");e!=nil{t.Fatal(e)}
+ if n,e:=selected(root,customBG);n!=""||e!=nil{t.Fatal(n,e)}
+}
+func TestToolboxNavigation(t *testing.T){
+ s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=1;s.press(keyCentre)
+ if s.custom!=customFont||s.home{t.Fatal("font screen")};s.press(keyReturn);if !s.home{t.Fatal("return home")}
+ s.homeIndex=2;s.press(keyCentre);if s.custom!=customBG{t.Fatal("background screen")}
+ s.press(keyReturn);s.homeIndex=0;s.press(keyCentre);if s.home||s.tab!=0{t.Fatal("wallpapers")}
+}

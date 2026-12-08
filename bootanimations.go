@@ -62,7 +62,7 @@ func(s *store) requestBootThumb(){
  }
 }
 func(s *store) drawBoot(im *image.RGBA){
- titleBar(im,"Boot Animations");s.drawTabs(im)
+ titleBar(im,"Boot Animations");sans14.text(im,viewW/2,barHeight(),320,tabsHeight(),alignCentre,"Download GIFs; apply in Display settings",ui.quiet)
  start:=s.bootIndex/2*2
  for i:=start;i<len(s.bootEntries)&&i<start+2;i++{
   p:=s.bootEntries[i];y:=rowsTop()+(i-start)*rowHeight;ink:=ui.ink
@@ -75,7 +75,7 @@ func(s *store) drawBoot(im *image.RGBA){
  msg:=s.bootMessage;if s.busy=="BOOTCAT"{msg="Checking GitHub..."};if s.busy=="BOOTGET"{msg="Downloading..."}
  sans14.text(im,viewW/2,rowsTop()+2*rowHeight,300,42,alignCentre,msg,ui.quiet)
 }
-func(s *store) handleBoot(e event,w *wheelMotion)bool{if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.bootPending=false;s.changeTab(0)};case keyPrev:s.changeTab(2);case keyNext:s.changeTab(0);case keyCentre:if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=barHeight()&&e.y<rowsTop(){s.changeTab(min(max((e.x-tabsX)/tabW,0),3))}else if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){if i==s.bootIndex{if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()}}else{s.bootIndex=i}}}};return false}
+func(s *store) handleBoot(e event,w *wheelMotion)bool{if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.backHome()};case keyPrev:s.bootIndex=max(0,s.bootIndex-1);case keyNext:s.bootIndex=min(max(0,len(s.bootEntries)-1),s.bootIndex+1);case keyCentre:if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){if i==s.bootIndex{if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()}}else{s.bootIndex=i}}}};return false}
 
  // Generate the firmware thumbnail once at download time, not while browsing Settings.
 func saveBoot(dir,name string,data []byte) error {

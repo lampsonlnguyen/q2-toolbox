@@ -1,8 +1,15 @@
 # Q2 Toolbox
 
+Central customization app: Wallpapers, Fonts, Now Playing Backgrounds and Boot Animations.
+
+
 A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). These wallpapers are intended for **any Q2 card app**, including [Q2 Ambient](https://github.com/lampsonlnguyen/q2-ambient), music players, clocks, games, screensavers and other applications that support custom backgrounds.
 
 The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
+
+## Fonts and Now Playing backgrounds
+
+Extract `toolbox.zip` and, for applying system assets, the optional `toolbox-apply.zip` to the SD card root. Put trusted `.ttf` fonts in `.toolbox/fonts/` and `.png` or `.jpg` images in `.toolbox/backgrounds/` (created on first visit). Select a file or Stock in Toolbox, exit, and open **Library → Apps → Toolbox Apply** to restart the firmware with the saved assets. Background previews are available in Toolbox; Now Playing backgrounds support Minimal and Modern themes. Images are converted to 375×288 PNG. To apply automatically at power-on, explicitly choose **System settings → Power → Boot to → Toolbox Apply**. Hold Play/Pause at power-on to bypass it. The optional takeover helper is separate because the firmware disables Wi-Fi for takeover apps; Toolbox itself retains Wi-Fi for downloads. It never changes boot-target or writes to the firmware partition. To restore stock, select Stock for both items and run Toolbox Apply again. Physical-device validation remains required. See NOTICE-customizer.txt for attribution.
 
 ## Install the Toolbox card app
 
@@ -200,4 +207,4 @@ Open My Wallpapers → Lock Screen Images to browse downloaded artwork. Highligh
 
 ## Boot animations
 
-Open the **Boot GIFs** tab to browse thumbnails and download a selected animation. GIFs and matching JPEG previews are installed into the SD card’s `.q2/bootanimations/` folder. Apply them from Q2 Pod’s Startup Screen setting. Add GIFs directly to `assets/boot_animations/`. The publishing workflow validates compatible GIFs (375×320, at most 512 KiB and 3 seconds, maximum 15 FPS), generates RGB565 store previews and updates the catalog in the same directory. GIFs are not recompressed. The installed wallpaper pack path `lockscreenimage/packs/` is unchanged.
+Open **Boot Animations** from the Toolbox menu to browse thumbnails and download a selected animation. GIFs and matching JPEG previews are installed into the SD card’s `.q2/bootanimations/` folder. Apply them from Q2 Pod’s Startup Screen setting. Add GIFs directly to `assets/boot_animations/`. The publishing workflow validates compatible GIFs (375×320, at most 512 KiB and 3 seconds, maximum 15 FPS), generates RGB565 store previews and updates the catalog in the same directory. GIFs are not recompressed. The installed wallpaper pack path `lockscreenimage/packs/` is unchanged.
