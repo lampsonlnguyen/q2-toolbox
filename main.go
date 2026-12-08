@@ -19,8 +19,9 @@ func preview(im *image.RGBA,x,y int,b []byte){
  if len(b)!=thumbBytes {rect(im,x,y,94,80,ui.rest);return}
  drawRaw(im,x,y,94,80,b,94,80)
 }
-type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage }
+type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage; boots []bootEntry }
 type store struct {
+ bootEntries []bootEntry; bootIndex int; bootMessage string
  root,dir,cache string; c *http.Client; packs []pack
  index,tab int; message string; busy string; cancel context.CancelFunc
  local []pack; pending *pack
@@ -44,7 +45,7 @@ func (s *store) refresh(){
  s.start("CHECKING",func(ctx context.Context)result{p,e:=refresh(ctx,s.c,s.cache);return result{packs:p,err:e}})
 }
 func (s *store) requestThumb(){
- if s.busy!=""||s.confirm||s.settings{return}
+ if s.busy!=""||s.confirm||s.settings||s.tab==3{return}
  if s.gallery!=nil{s.requestGallery();return}
  rows:=s.rows();start:=s.index/2*2
  for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];if isVirtual(p){continue};id:=key(p);if s.previews[id]!=nil||s.failed[id]{continue}
@@ -74,14 +75,14 @@ func (s *store) prompted(e event,w *wheelMotion)bool{
  }
  return false
 }
-var tabNames=[...]string{"Browse","My Wallpapers","Updates"}
-const(rowHeight=96;tabsX=14;tabW=116)
+var tabNames=[...]string{"Browse","My Wallpapers","Updates","Boot GIFs"}
+const(rowHeight=96;tabsX=14;tabW=86)
 func tabsHeight()int{return byTheme(48,44)}
 func rowsTop()int{return barHeight()+tabsHeight()}
 // drawTabs is Minimal's names, the open one dotted, or the flat switch of the other themes.
 func (s *store) drawTabs(im *image.RGBA){
  y:=barHeight()+(tabsHeight()-32)/2
- if ui.theme!=themeMinimal{box(im,tabsX,y,3*tabW,32,16,ui.rest)}
+ if ui.theme!=themeMinimal{box(im,tabsX,y,4*tabW,32,16,ui.rest)}
  for i,name:=range tabNames{
   x:=tabsX+i*tabW;name=tr(name);c:=ui.ink
   switch{
@@ -93,7 +94,7 @@ func (s *store) drawTabs(im *image.RGBA){
  }
 }
 func (s *store) draw(im *image.RGBA){
- if s.settings{s.drawSettings(im);return};if s.gallery!=nil{s.drawGallery(im);return}
+ if s.settings{s.drawSettings(im);return};if s.gallery!=nil{s.drawGallery(im);return};if s.tab==3{s.drawBoot(im);return}
  titleBar(im,tr("Wallpapers"));moreDots(im);s.drawTabs(im)
  rows:=s.rows();start:=s.index/2*2;foot:=rowsTop()+2*rowHeight
  if len(rows)==0{empty:="No wallpapers";if s.tab==2{empty="All packs are up to date"};rowFace().text(im,viewW/2,rowsTop(),300,2*rowHeight,alignCentre,tr(empty),ui.quiet)}
@@ -126,7 +127,7 @@ func drawCollection(im *image.RGBA,x,y int,p pack){
  for i:=0;i<4;i++{rect(im,x+30+i%2*18,y+24+i/2*17,15,14,ui.ink)}
 }
 func (s *store) handle(e event,w *wheelMotion)bool{
- if s.settings{return s.handleSettings(e,w)};if s.gallery!=nil{return s.handleGallery(e,w)}
+ if s.settings{return s.handleSettings(e,w)};if s.gallery!=nil{return s.handleGallery(e,w)};if s.tab==3{return s.handleBoot(e,w)}
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
   if s.busy=="PREVIEW"{s.pending=nil;s.cancel();return true};if s.busy!=""{s.cancel();s.message="Cancelling…";return false};return true
  }
@@ -134,13 +135,13 @@ func (s *store) handle(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'{switch e.code{
  case keyCentre:s.selectPack()
  case keyPlay:if s.busy=="PREVIEW"{s.cancel()}else{s.refresh()}
- case keyPrev:s.tab=(s.tab+2)%3;s.index=0;s.clamp()
- case keyNext:s.tab=(s.tab+1)%3;s.index=0;s.clamp()
+ case keyPrev:s.changeTab((s.tab+3)%4)
+ case keyNext:s.changeTab((s.tab+1)%4)
  }}
  if e.kind=='t'&&e.act=='u'{switch{
  case e.y<barHeight()+6&&e.x>=260:s.openSettings()
  case e.y>=barHeight()&&e.y<rowsTop():
-  s.tab=min(max((e.x-tabsX)/tabW,0),2);s.index=0;s.clamp()
+  s.changeTab(min(max((e.x-tabsX)/tabW,0),3))
  case e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight:
   i:=s.index/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.rows()){if i==s.index{s.selectPack()}else{s.index=i}}
  }}
@@ -172,11 +173,13 @@ func main(){
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
+   case "BOOTCAT":if r.err!=nil{s.bootMessage="Catalog unavailable"}else{s.bootEntries=r.boots;s.bootIndex=min(s.bootIndex,max(0,len(r.boots)-1));s.bootMessage="Choose a GIF to download"}
+   case "BOOTGET":if r.err!=nil{s.bootMessage="Download failed";log.Print(r.err)}else{s.bootMessage="Saved. Apply in Display settings."}
    case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
    case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}
    case "DOWNLOADING":s.local=localPacks(s.dir);if r.err!=nil{if errors.Is(r.err,context.Canceled){s.message="Cancelled"}else{s.message="Download failed";log.Print(r.err)}}else{s.message="Pack installed";s.local=localPacks(s.dir);s.clamp();if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
-   };if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
+   };if s.tab==3&&r.kind!="BOOTCAT"&&r.kind!="BOOTGET"&&len(s.bootEntries)==0&&s.bootMessage==""{s.refreshBoot()};if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
   case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }
  }
