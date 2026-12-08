@@ -34,6 +34,11 @@
     "row": "peaceful\tPeaceful\t2-6e05b788b675f413\t15\t4715923\t666d18dfbb168eec71c81c9f68755e46343ba0451426f246acc87f04caa7a3fe\tpack-peaceful-2-6e05b788b675f413",
     "title": "Peaceful"
   },
+  "plants": {
+    "fingerprint": "284deccc45aa2983fe6e090495063e8d9f58cf226330c1fb26beef26cd16780b",
+    "row": "plants\tPlants\t2-284deccc45aa2983\t6\t1763010\t42fe6a3fb325df53dd599670bbec74a2d1775ae1501f08b5970480df34ebf491\tpack-plants-2-284deccc45aa2983",
+    "title": "Plants"
+  },
   "space": {
     "fingerprint": "ffe59b6c8c911e390dc75ced39cada9804e7ade84edf4563288ceb623ae5800f",
     "row": "space\tSpace\t2-ffe59b6c8c911e39\t5\t1437826\td629c7a04101a920f442cc4db823651034511fa77d2dc2ec45b5f2860b9ffa7b\tpack-space-2-ffe59b6c8c911e39",
