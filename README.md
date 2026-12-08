@@ -15,6 +15,23 @@ Open **Lock Screen** from the Toolbox home menu to preview downloaded wallpapers
 
 Extract `toolbox.zip` and, for applying system assets, the optional `toolbox-apply.zip` to the SD card root. Put trusted `.ttf` fonts in `.toolbox/fonts/` and `.png` or `.jpg` images in `.toolbox/backgrounds/` (created on first visit). Select a file or Stock in Toolbox, exit, and open **Library → Apps → Toolbox Apply** to restart the firmware with the saved assets. Background previews are available in Toolbox; Now Playing backgrounds support Minimal and Modern themes. Images are converted to 375×288 PNG. To apply automatically at power-on, explicitly choose **System settings → Power → Boot to → Toolbox Apply**. Hold Play/Pause at power-on to bypass it. The optional takeover helper is separate because the firmware disables Wi-Fi for takeover apps; Toolbox itself retains Wi-Fi for downloads. It never changes boot-target or writes to the firmware partition. To restore stock, select Stock for both items and run Toolbox Apply again. Physical-device validation remains required. See NOTICE-customizer.txt for attribution.
 
+### Custom system fonts
+
+Toolbox can replace Q2 Pod's default system typeface with a user-supplied TrueType font.
+
+1. Install both `toolbox.zip` and `toolbox-apply.zip` from the card app release.
+2. Copy a trusted `.ttf` file (up to 8 MiB) into `/.toolbox/fonts/` on the SD card.
+3. Open Toolbox → Fonts and select your font.
+4. Exit Toolbox and launch **Library → Apps → Toolbox Apply** to restart Q2 Pod with the selected font.
+5. To restore the original typeface, select **Stock** in Fonts and run Toolbox Apply again.
+
+For automatic application at startup, select **System settings → Power → Boot to → Toolbox Apply**. Hold Play/Pause during power-on to bypass the takeover.
+
+Only TrueType fonts with the required glyph and metrics tables are accepted; OpenType/CFF fonts and font collections are not supported. Choose a font with glyph coverage appropriate to your language. This replaces the firmware's `default.ttf` asset, not every font or the baked typefaces used by independent card apps.
+
+The selected filename is saved on the SD card in `.toolbox/active_fonts.txt`. Toolbox Apply stages the font in `/tmp/q2-toolbox-custom/font.ttf` and temporarily bind-mounts it over `/release/assets/default/raw/fonts/default.ttf`. The original firmware file is not overwritten. The mount disappears on reboot and is reapplied only when Toolbox Apply runs. Physical-device validation is still required.
+
+
 ## Install the Toolbox card app
 
 Download `toolbox.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Toolbox**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.toolbox/` folder.
