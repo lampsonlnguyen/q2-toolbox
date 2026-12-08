@@ -1,10 +1,10 @@
-# Q2 Wallpapers
+# Q2 Toolbox
 
 A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). These wallpapers are intended for **any Q2 card app**, including [Q2 Ambient](https://github.com/lampsonlnguyen/q2-ambient), music players, clocks, games, screensavers and other applications that support custom backgrounds.
 
 The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
 
-## Install the Wallpapers card app
+## Install the Toolbox card app
 
 Download `wallpapers.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Wallpapers**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.wallpapers/` folder.
 
