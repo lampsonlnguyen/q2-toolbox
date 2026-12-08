@@ -27,7 +27,7 @@ func TestToolboxNavigation(t *testing.T){
 }
 
 func TestLockScreenSection(t *testing.T){
- s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=1;s.press(keyCentre)
+ s,_,_:=flow(t);s.root=t.TempDir();if e:=os.Mkdir(s.lockscreenDir(),0755);e!=nil{t.Fatal(e)};s.home=true;s.homeIndex=1;s.press(keyCentre)
  if s.home||s.gallery==nil||s.gallery.ID!="@lockscreen"||len(s.images)!=8{t.Fatal("lock screen gallery")}
  s.press(keyPlay);if s.lockscreenInfo()!="1 / 5 lock screen images"{t.Fatal(s.lockscreenInfo())}
  s.press(keyPlay);if s.lockscreenInfo()!="0 / 5 lock screen images"{t.Fatal(s.lockscreenInfo())}

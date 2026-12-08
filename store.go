@@ -28,8 +28,8 @@ var bundledCatalog []byte
 //go:embed catalog-v2.txt
 var bundledV2 []byte
 
-const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/"
-const releaseBase = "https://github.com/lampsonlnguyen/q2-toolbox/releases/download/"
+const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
+const releaseBase = "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
 const maxV1Images = 24
 const maxV2Images = 40
 const maxZip = 16*1024*1024
