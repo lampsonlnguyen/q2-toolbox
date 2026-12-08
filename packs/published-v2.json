@@ -9,6 +9,11 @@
     "row": "buddies\tBuddies\t2-52ff9e06da3dbe9c\t9\t3002738\t831345c41ec1b93b4de00cda8c9a651751984ca23de9ed66ea7b28a74ad347f4\tpack-buddies-2-52ff9e06da3dbe9c",
     "title": "Buddies"
   },
+  "canada": {
+    "fingerprint": "c7d0b81acc1706811175abeac8f0f5e2b398c041c13cfdae2964d1ab1bab121d",
+    "row": "canada\tCanada\t2-c7d0b81acc170681\t17\t4895656\t40c3686ca447fc5bdfefe66bf9ab5a568cc7ab46f6fe2376acbedf233fd4768b\tpack-canada-2-c7d0b81acc170681",
+    "title": "Canada"
+  },
   "japan": {
     "fingerprint": "0de4e64e3ea7b2f8db3d80ca1735bb74c12d82381bf8e0dd9eda7c79e0283bd6",
     "row": "japan\tJapan\t2-0de4e64e3ea7b2f8\t4\t1482327\t1d4ee2d131b004fe4cadbd736a72d0608bd4fb5dca5d193a2ff0d12c2babbeac\tpack-japan-2-0de4e64e3ea7b2f8",
