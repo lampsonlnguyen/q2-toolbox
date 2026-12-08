@@ -1,3 +1,3 @@
-module github.com/lampsonlnguyen/q2-wallpapers
+module github.com/lampsonlnguyen/q2-toolbox
 
 go 1.22

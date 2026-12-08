@@ -45,13 +45,13 @@ func TestPrompt(t *testing.T) {
 
 func TestTabs(t *testing.T) {
 	w := wheelMotion{units: 1}
-	for x, tab := range map[int]int{0: 0, 20: 0, 100: 1, 187: 2, 355: 3, 374: 3} {
+	for x, tab := range map[int]int{0: 0, 20: 0, 100: 0, 129: 1, 187: 1, 244: 2, 355: 2, 374: 2} {
 		s := &store{tab: 1}
 		if s.handle(event{kind: 't', act: 'u', x: x, y: rowsTop() - 1}, &w); s.tab != tab {
 			t.Error(x, s.tab)
 		}
 	}
-	for code, tab := range map[int]int{keyPrev: 3, keyNext: 1} {
+	for code, tab := range map[int]int{keyPrev: 2, keyNext: 1} {
 		s := &store{}
 		if s.press(code); s.tab != tab {
 			t.Error(code, s.tab)

@@ -125,7 +125,7 @@ func (s *store) handleGallery(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
   if s.busy=="DOWNLOADING"{s.cancel();return false}
   if s.full{s.full=false;s.reveal=time.Time{};return false}
-  s.closeGallery();return false
+  lock:=s.gallery.ID=="@lockscreen";s.closeGallery();if lock{s.backHome()};return false
  }
  if e.kind=='w'{s.moveImage(w.eventSteps(e))}
  if e.kind=='k'&&e.act=='u'{switch e.code{

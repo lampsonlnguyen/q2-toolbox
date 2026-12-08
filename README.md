@@ -1,12 +1,23 @@
-# Q2 Wallpapers
+# Q2 Toolbox
+
+Central customization app: Wallpapers, Lock Screen, Fonts, Now Playing Backgrounds and Boot Animations.
+
 
 A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). These wallpapers are intended for **any Q2 card app**, including [Q2 Ambient](https://github.com/lampsonlnguyen/q2-ambient), music players, clocks, games, screensavers and other applications that support custom backgrounds.
 
 The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
 
-## Install the Wallpapers card app
+## Lock Screen
 
-Download `wallpapers.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Wallpapers**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.wallpapers/` folder.
+Open **Lock Screen** from the Toolbox home menu to preview downloaded wallpapers and add or remove them from the firmware lock screen rotation. The five-image limit includes manually installed images; Toolbox only removes its own exports. Back returns to Toolbox.
+
+## Fonts and Now Playing backgrounds
+
+Extract `toolbox.zip` and, for applying system assets, the optional `toolbox-apply.zip` to the SD card root. Put trusted `.ttf` fonts in `.toolbox/fonts/` and `.png` or `.jpg` images in `.toolbox/backgrounds/` (created on first visit). Select a file or Stock in Toolbox, exit, and open **Library → Apps → Toolbox Apply** to restart the firmware with the saved assets. Background previews are available in Toolbox; Now Playing backgrounds support Minimal and Modern themes. Images are converted to 375×288 PNG. To apply automatically at power-on, explicitly choose **System settings → Power → Boot to → Toolbox Apply**. Hold Play/Pause at power-on to bypass it. The optional takeover helper is separate because the firmware disables Wi-Fi for takeover apps; Toolbox itself retains Wi-Fi for downloads. It never changes boot-target or writes to the firmware partition. To restore stock, select Stock for both items and run Toolbox Apply again. Physical-device validation remains required. See NOTICE-customizer.txt for attribution.
+
+## Install the Toolbox card app
+
+Download `toolbox.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Toolbox**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.toolbox/` folder.
 
 - Wheel or Previous/Next: browse rows or switch tabs (side buttons switch tabs).
 - Centre opens a collection, then opens the highlighted wallpaper in a clean full-screen preview. The gallery displays six thumbnails per page. Play/Pause or the button at the bottom downloads or removes a pack (removal asks first, with Cancel chosen).
@@ -17,7 +28,7 @@ Ambient reads completed shared packs automatically at launch and when opening it
 
 ## Download wallpapers
 
-1. Browse [Releases](https://github.com/lampsonlnguyen/q2-wallpapers/releases) or read the [pack catalog](https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt).
+1. Browse [Releases](https://github.com/lampsonlnguyen/q2-toolbox/releases) or read the [pack catalog](https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/catalog.txt).
 2. Download a pack's ZIP asset and extract it.
 3. Copy the desired wallpaper files into the destination documented by your card app. Apps that support the shared library can read the managed `lockscreenimage/packs/` subtree. Other apps may still require their own destination or image format.
 
@@ -29,7 +40,7 @@ Apps that accept PNG rather than RGB565 can use the original artwork in [assets/
 
 ```sh
 curl --fail --silent --show-error \
-  https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt \
+  https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/catalog.txt \
   -o catalog.txt
 ```
 
@@ -49,9 +60,9 @@ Construct download URLs from the catalog fields using the following fixed endpoi
 
 | Resource | URL |
 | --- | --- |
-| Pack ZIP | `https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/<tag>/<id>.zip` |
-| Thumbnail | `https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/previews/<id>-<version>.rgb565` |
-| Detail preview | `https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/previews/<id>-<version>-detail.rgb565` |
+| Pack ZIP | `https://github.com/lampsonlnguyen/q2-toolbox/releases/download/<tag>/<id>.zip` |
+| Thumbnail | `https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/previews/<id>-<version>.rgb565` |
+| Detail preview | `https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/previews/<id>-<version>-detail.rgb565` |
 
 IDs, versions and tags must match ASCII `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and must not contain `..`. Do not interpret titles as paths. Cap catalog size at 64 KiB and reject invalid or duplicate entries. Cache the last valid catalog for offline use. New packs and versions can be discovered without rebuilding your app.
 
@@ -67,7 +78,7 @@ BYTES='size-from-catalog'
 
 curl --fail --location --proto '=https' --proto-redir '=https' \
   --max-filesize 8388608 \
-  "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/$TAG/$ID.zip" \
+  "https://github.com/lampsonlnguyen/q2-toolbox/releases/download/$TAG/$ID.zip" \
   -o "$ID.zip.part"
 test "$(wc -c < "$ID.zip.part")" -eq "$BYTES" &&
   printf '%s  %s\n' "$SHA256" "$ID.zip.part" | sha256sum -c - &&
@@ -200,4 +211,4 @@ Open My Wallpapers → Lock Screen Images to browse downloaded artwork. Highligh
 
 ## Boot animations
 
-Open the **Boot GIFs** tab to browse thumbnails and download a selected animation. GIFs and matching JPEG previews are installed into the SD card’s `.q2/bootanimations/` folder. Apply them from Q2 Pod’s Startup Screen setting. Add GIFs directly to `assets/boot_animations/`. The publishing workflow validates compatible GIFs (375×320, at most 512 KiB and 3 seconds, maximum 15 FPS), generates RGB565 store previews and updates the catalog in the same directory. GIFs are not recompressed. The installed wallpaper pack path `lockscreenimage/packs/` is unchanged.
+Open **Boot Animations** from the Toolbox menu to browse thumbnails and download a selected animation. GIFs and matching JPEG previews are installed into the SD card’s `.q2/bootanimations/` folder. Apply them from Q2 Pod’s Startup Screen setting. Add GIFs directly to `assets/boot_animations/`. The publishing workflow validates compatible GIFs (375×320, at most 512 KiB and 3 seconds, maximum 15 FPS), generates RGB565 store previews and updates the catalog in the same directory. GIFs are not recompressed. The installed wallpaper pack path `lockscreenimage/packs/` is unchanged.
