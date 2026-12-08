@@ -24,7 +24,7 @@ def fingerprint(folder):
 
 def collections(root):
     out={}
-    for folder in sorted((root/"packs").iterdir(),key=lambda p:p.name.casefold()):
+    for folder in sorted((root/"assets"/"packs").iterdir(),key=lambda p:p.name.casefold()):
         if not folder.is_dir() or folder.name.startswith("."):
             continue
         if not any(p.suffix.lower() in SUFFIXES for p in folder.iterdir()):
@@ -62,7 +62,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run",action="store_true")
     args=p.parse_args()
-    statepath=ROOT/"packs"/"published-v2.json"
+    statepath=ROOT/"assets"/"packs"/"published-v2.json"
     old=json.loads(statepath.read_text()) if statepath.exists() else {}
     new={}
     rows=[]

@@ -11,7 +11,7 @@ import (
  "path/filepath"
  "strings"
 )
-const bootBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/boot-animations/bootanimations/"
+const bootBase = rawBase + "assets/boot_animations/ready/"
 const bootMax = 512*1024
 type bootEntry struct { file,title,digest string }
 func bootCatalog(data []byte)([]bootEntry,error){
@@ -40,15 +40,46 @@ func bootValidate(b []byte)error{
  for {if i>=len(b){return fmt.Errorf("GIF truncated")};n:=int(b[i]);i++;if n==0{break};i+=n}
  };return fmt.Errorf("GIF truncated")
 }
-func(s *store) changeTab(t int){s.tab=t;s.index=0;s.clamp();if t==3{s.refreshBoot()}}
+func(s *store) changeTab(t int){s.tab=t;s.bootPending=false;s.index=0;s.clamp();if t==3{s.refreshBoot()}}
 func(s *store) refreshBoot(){if s.c==nil||s.results==nil{return};s.start("BOOTCAT",func(ctx context.Context)result{var b bytes.Buffer;_,e:=fetch(ctx,s.c,bootBase+"catalog.txt",&b,maxCatalog,nil);if e!=nil{return result{err:e}};p,e:=bootCatalog(b.Bytes());return result{boots:p,err:e}})}
-func(s *store) getBoot(){if s.c==nil||s.results==nil||s.bootIndex>=len(s.bootEntries)||s.busy!=""{return};p:=s.bootEntries[s.bootIndex];s.start("BOOTGET",func(ctx context.Context)result{var b bytes.Buffer;_,e:=fetch(ctx,s.c,bootBase+p.file,&b,bootMax,nil);if e==nil&&fmt.Sprintf("%x",sha256.Sum256(b.Bytes()))!=p.digest{e=fmt.Errorf("checksum mismatch")};if e==nil{e=bootValidate(b.Bytes())};d:=filepath.Join(s.root,".q2","bootanimations");if e==nil{e=safeDir(filepath.Join(s.root,".q2"))};if e==nil{e=safeDir(d)};if e==nil{e=saveBoot(d,p.file,b.Bytes())};return result{err:e}})}
-func(s *store) drawBoot(im *image.RGBA){titleBar(im,"Boot Animations");s.drawTabs(im);start:=s.bootIndex/4*4;for i:=start;i<len(s.bootEntries)&&i<start+4;i++{p:=s.bootEntries[i];y:=rowsTop()+(i-start)*46;ink:=ui.ink;if i==s.bootIndex{chosenRow(im,y,46);ink=ui.pickInk};rowFace().text(im,rowX(),y,240,46,alignLeft,p.title,ink);if _,e:=os.Stat(filepath.Join(s.root,".q2","bootanimations",p.file));e==nil{sans14.text(im,viewW-38,y,85,46,alignRight,"Saved",ink)}};msg:=s.bootMessage;if s.busy=="BOOTCAT"{msg="Checking GitHub..."};if s.busy=="BOOTGET"{msg="Downloading..."};sans14.text(im,viewW/2,rowsTop()+184,320,48,alignCentre,msg,ui.quiet)}
-func(s *store) handleBoot(e event,w *wheelMotion)bool{if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.changeTab(0)};case keyPrev:s.changeTab(2);case keyNext:s.changeTab(0);case keyCentre:s.getBoot();case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=barHeight()&&e.y<rowsTop(){s.changeTab(min(max((e.x-tabsX)/tabW,0),3))}else if e.y>=rowsTop()&&e.y<rowsTop()+184{i:=s.bootIndex/4*4+(e.y-rowsTop())/46;if i<len(s.bootEntries){if i==s.bootIndex{s.getBoot()}else{s.bootIndex=i}}}};return false}
+func(s *store) getBoot(){if s.c==nil||s.results==nil||s.bootIndex<0||s.bootIndex>=len(s.bootEntries)||s.busy!=""{return};p:=s.bootEntries[s.bootIndex];s.start("BOOTGET",func(ctx context.Context)result{var b bytes.Buffer;_,e:=fetch(ctx,s.c,bootBase+p.file,&b,bootMax,nil);if e==nil&&fmt.Sprintf("%x",sha256.Sum256(b.Bytes()))!=p.digest{e=fmt.Errorf("checksum mismatch")};if e==nil{e=bootValidate(b.Bytes())};d:=filepath.Join(s.root,".q2","bootanimations");if e==nil{e=safeDir(filepath.Join(s.root,".q2"))};if e==nil{e=safeDir(d)};if e==nil{e=saveBoot(d,p.file,b.Bytes())};return result{err:e}})}
+func bootKey(p bootEntry)string{return "boot-"+p.digest}
+func(s *store) requestBootThumb(){
+ if s.c==nil||s.results==nil||s.busy!=""{return}
+ start:=s.bootIndex/2*2
+ for i:=start;i<len(s.bootEntries)&&i<start+2;i++{
+  p:=s.bootEntries[i];id:=bootKey(p)
+  if s.previews[id]!=nil||s.failed[id]{continue}
+  s.start("BOOTPREVIEW",func(ctx context.Context)result{
+   path:=filepath.Join(s.cache,id+".rgb565")
+   if b,e:=regularBytes(path,thumbBytes);e==nil{return result{id:id,thumb:b}}
+   var b bytes.Buffer
+   n,e:=fetch(ctx,s.c,bootBase+strings.TrimSuffix(p.file,".gif")+".rgb565",&b,thumbBytes,nil)
+   if e==nil&&n!=thumbBytes{e=fmt.Errorf("invalid boot preview")}
+   if e==nil{_ = atomicFile(path,b.Bytes())}
+   return result{id:id,thumb:b.Bytes(),err:e}
+  });return
+ }
+}
+func(s *store) drawBoot(im *image.RGBA){
+ titleBar(im,"Boot Animations");s.drawTabs(im)
+ start:=s.bootIndex/2*2
+ for i:=start;i<len(s.bootEntries)&&i<start+2;i++{
+  p:=s.bootEntries[i];y:=rowsTop()+(i-start)*rowHeight;ink:=ui.ink
+  if i==s.bootIndex{chosenRow(im,y,rowHeight);ink=ui.pickInk}
+  preview(im,28,y+8,s.previews[bootKey(p)])
+  nameFace().text(im,138,y+10,174,28,alignLeft,p.title,ink)
+  state:="Download";if _,e:=os.Stat(filepath.Join(s.root,".q2","bootanimations",p.file));e==nil{state="Saved"}
+  sans14.text(im,138,y+42,174,28,alignLeft,state,ink)
+ }
+ msg:=s.bootMessage;if s.busy=="BOOTCAT"{msg="Checking GitHub..."};if s.busy=="BOOTGET"{msg="Downloading..."}
+ sans14.text(im,viewW/2,rowsTop()+2*rowHeight,300,42,alignCentre,msg,ui.quiet)
+}
+func(s *store) handleBoot(e event,w *wheelMotion)bool{if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.bootPending=false;s.changeTab(0)};case keyPrev:s.changeTab(2);case keyNext:s.changeTab(0);case keyCentre:if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=barHeight()&&e.y<rowsTop(){s.changeTab(min(max((e.x-tabsX)/tabW,0),3))}else if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){if i==s.bootIndex{if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()}}else{s.bootIndex=i}}}};return false}
 
  // Generate the firmware thumbnail once at download time, not while browsing Settings.
 func saveBoot(dir,name string,data []byte) error {
- frame,e:=gif.Decode(bytes.NewReader(data));if e!=nil{return e}
+ animation,e:=gif.DecodeAll(bytes.NewReader(data));if e!=nil{return e};frame:=animation.Image[len(animation.Image)/2]
  thumb:=image.NewRGBA(image.Rect(0,0,100,85))
  bounds:=frame.Bounds()
  for y:=0;y<85;y++{for x:=0;x<100;x++{

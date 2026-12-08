@@ -21,7 +21,7 @@ Ambient reads completed shared packs automatically at launch and when opening it
 2. Download a pack's ZIP asset and extract it.
 3. Copy the desired wallpaper files into the destination documented by your card app. Apps that support the shared library can read the managed `lockscreenimage/packs/` subtree. Other apps may still require their own destination or image format.
 
-Apps that accept PNG rather than RGB565 can use the original artwork in [packs/](packs/) or convert the downloaded files as described below. Only published packs appear in the catalog. A store integration is not required for manual downloads.
+Apps that accept PNG rather than RGB565 can use the original artwork in [assets/packs/](assets/packs/) or convert the downloaded files as described below. Only published packs appear in the catalog. A store integration is not required for manual downloads.
 
 ## Integrate the library into another card app
 
@@ -150,7 +150,7 @@ Run converter tests with `python3 -m unittest discover -s tools -p 'test_convert
 
 ## Automatically publish collections
 
-Add PNG, JPEG or WebP images to a collection folder under `packs/` (for example `packs/World Travel/`) and push to main. The **Publish wallpaper collections** workflow builds changed collections, generates individual and cover previews, publishes immutable data-only GitHub releases and verifies their ZIP digests before committing the catalog and previews. Existing unchanged packs are reused. Folder names remain display titles; normalized IDs such as `world-travel` are used in URLs. Each v2 collection may contain 1–40 images; names must be unique after normalization. Use the Actions workflow's manual Run workflow button to retry a failed publication. A non-fast-forward catalog push fails safely; rerun against the latest main.
+Add PNG, JPEG or WebP images to a collection folder under `assets/packs/` (for example `assets/packs/World Travel/`) and push to main. The **Publish wallpaper collections** workflow builds changed collections, generates individual and cover previews, publishes immutable data-only GitHub releases and verifies their ZIP digests before committing the catalog and previews. Existing unchanged packs are reused. Folder names remain display titles; normalized IDs such as `world-travel` are used in URLs. Each v2 collection may contain 1–40 images; names must be unique after normalization. Use the Actions workflow's manual Run workflow button to retry a failed publication. A non-fast-forward catalog push fails safely; rerun against the latest main.
 
 Content releases use `pack-<id>-<version>` tags and do not replace the latest card app release. Versions are derived from the source fingerprint. Old released packs and previews remain available, but removed source collections disappear from the current catalog on successful publication.
 
@@ -158,7 +158,7 @@ Individual image previews are available under `previews/<id>/<version>/manifest.
 
 ## Publish a pack manually
 
-Place original PNG artwork in `packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). With Python 3 and Pillow installed, run:
+Place original PNG artwork in `assets/packs/<id>/` (1–24 images, unique ASCII filenames; only artwork you have rights to distribute). With Python 3 and Pillow installed, run:
 
 ```sh
 python3 tools/build_pack.py <id> <version> "Pack title" <release-tag>
@@ -197,3 +197,7 @@ The app reads Q2 Pod's `[Q2POD] WHEELSENSITIVITY` at launch (default 50%, 28 raw
 ### Lock Screen Images
 
 Open My Wallpapers → Lock Screen Images to browse downloaded artwork. Highlight an image and press Play/Pause or tap Add to Lock Screen to export a full-resolution 375 × 320 PNG. Selected images have a check mark; repeat to remove the app-owned export. Centre opens a full-screen preview, where Play/Pause also toggles the selection. Select up to five custom pictures total, including any existing manual PNG/JPG files. The app never overwrites manual files or changes the currently selected firmware lock screen. After exporting, open Q2 Pod's Lock Screen settings and choose a picture. Exports remain independent of downloaded packs; removing a pack does not delete its exported lock-screen image. Exports whose source is no longer installed can be removed manually from the card's lockscreenimage folder.
+
+## Boot animations
+
+Open the **Boot GIFs** tab to browse thumbnails and download a selected animation. GIFs and matching JPEG previews are installed into the SD card’s `.q2/bootanimations/` folder. Apply them from Q2 Pod’s Startup Screen setting. Add original GIFs to `assets/boot_animations/`; the publishing workflow generates compatible downloads (375×320, at most 512 KiB and 3 seconds) and small RGB565 store previews in `assets/boot_animations/ready/`. Original artwork is retained. The installed wallpaper pack path `lockscreenimage/packs/` is unchanged.

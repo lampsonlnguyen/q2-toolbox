@@ -96,9 +96,9 @@ def main():
     p.add_argument("version")
     p.add_argument("title")
     p.add_argument("tag")
-    p.add_argument("--source",type=Path,help="Collection directory; defaults to packs/<id>")
+    p.add_argument("--source",type=Path,help="Collection directory; defaults to assets/packs/<id>")
     a=p.parse_args()
-    print(build(a.source or ROOT/"packs"/token(a.id),a.id,a.version,a.title,a.tag))
+    print(build(a.source or ROOT/"assets"/"packs"/token(a.id),a.id,a.version,a.title,a.tag))
 
 if __name__ == "__main__":
     main()
