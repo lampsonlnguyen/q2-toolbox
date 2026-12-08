@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "insects",
+  "version": "2-0ce86d97a6d660d5",
+  "images": [
+    {
+      "id": "insect1",
+      "name": "Insect1",
+      "file": "insects-insect1.rgba8888",
+      "thumbnail": "insect1.rgb565",
+      "preview": "insect1-detail.rgb565"
+    },
+    {
+      "id": "insect2",
+      "name": "Insect2",
+      "file": "insects-insect2.rgba8888",
+      "thumbnail": "insect2.rgb565",
+      "preview": "insect2-detail.rgb565"
+    },
+    {
+      "id": "insect3",
+      "name": "Insect3",
+      "file": "insects-insect3.rgba8888",
+      "thumbnail": "insect3.rgb565",
+      "preview": "insect3-detail.rgb565"
+    },
+    {
+      "id": "insect4",
+      "name": "Insect4",
+      "file": "insects-insect4.rgba8888",
+      "thumbnail": "insect4.rgb565",
+      "preview": "insect4-detail.rgb565"
+    },
+    {
+      "id": "insect5",
+      "name": "Insect5",
+      "file": "insects-insect5.rgba8888",
+      "thumbnail": "insect5.rgb565",
+      "preview": "insect5-detail.rgb565"
+    },
+    {
+      "id": "insect6",
+      "name": "Insect6",
+      "file": "insects-insect6.rgba8888",
+      "thumbnail": "insect6.rgb565",
+      "preview": "insect6-detail.rgb565"
+    },
+    {
+      "id": "insect7",
+      "name": "Insect7",
+      "file": "insects-insect7.rgba8888",
+      "thumbnail": "insect7.rgb565",
+      "preview": "insect7-detail.rgb565"
+    }
+  ]
+}
