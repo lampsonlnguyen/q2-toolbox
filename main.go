@@ -179,7 +179,7 @@ func main(){
    case "PREVIEW","IMAGE":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}
    case "DOWNLOADING":s.local=localPacks(s.dir);if r.err!=nil{if errors.Is(r.err,context.Canceled){s.message="Cancelled"}else{s.message="Download failed";log.Print(r.err)}}else{s.message="Pack installed";s.local=localPacks(s.dir);s.clamp();if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
-   };if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
+   };if s.tab==3&&r.kind!="BOOTCAT"&&r.kind!="BOOTGET"&&len(s.bootEntries)==0&&s.bootMessage==""{s.refreshBoot()};if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
   case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }
  }
