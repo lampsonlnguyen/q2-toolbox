@@ -95,7 +95,7 @@ func (s *store) drawTabs(im *image.RGBA){
 }
 func (s *store) draw(im *image.RGBA){
  if s.settings{s.drawSettings(im);return};if s.gallery!=nil{s.drawGallery(im);return};if s.tab==3{s.drawBoot(im);return}
- titleBar(im,tr("Wallpapers"));moreDots(im);s.drawTabs(im)
+ titleBar(im,tr("Toolbox"));moreDots(im);s.drawTabs(im)
  rows:=s.rows();start:=s.index/2*2;foot:=rowsTop()+2*rowHeight
  if len(rows)==0{empty:="No wallpapers";if s.tab==2{empty="All packs are up to date"};rowFace().text(im,viewW/2,rowsTop(),300,2*rowHeight,alignCentre,tr(empty),ui.quiet)}
  for i:=start;i<len(rows)&&i<start+2;i++{
@@ -153,7 +153,7 @@ func main(){
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
- in,e:=listenInput("/tmp/q2-wallpapers.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
+ in,e:=listenInput("/tmp/q2-toolbox.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
  s:=&store{root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
  sig:=make(chan os.Signal,1);signal.Notify(sig,syscall.SIGTERM,syscall.SIGINT);defer signal.Stop(sig)
  w:=wheelMotion{units:wheelUnits(configFile)}

@@ -6,11 +6,12 @@ for name,size in (("icon.png",52),("icon-40.png",40),("pane.png",96)):
     im=Image.new("RGBA",(size,size))
     d=ImageDraw.Draw(im)
     a=size//8
-    if name=="pane.png":
-        d.rounded_rectangle((a,a,size-a-1,size-a-1),radius=a,outline="white",width=max(2,a//2))
-        d.polygon([(a*2,size-a*2),(size//2,size//3),(size-a*2,size-a*2)],fill="white")
-    else:
+    ink="white" if name=="pane.png" else "#dbeafa"
+    if name!="pane.png":
         d.rounded_rectangle((a,a,size-a-1,size-a-1),radius=a,fill="#24394d")
-        d.ellipse((size*5//8,size//4,size*3//4,size*3//8),fill="#f4d6a2")
-        d.polygon([(a*2,size-a*2),(size//2,size//3),(size-a*2,size-a*2)],fill="#77cbda")
+    for i,y in enumerate((size*3//10,size//2,size*7//10)):
+        d.line((size//4,y,size*3//4,y),fill=ink,width=max(2,size//18))
+        x=(size*(4 if i%2==0 else 6))//10
+        rad=max(3,size//12)
+        d.ellipse((x-rad,y-rad,x+rad,y+rad),fill=ink)
     im.save(out/name)

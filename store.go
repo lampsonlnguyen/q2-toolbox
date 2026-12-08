@@ -28,8 +28,8 @@ var bundledCatalog []byte
 //go:embed catalog-v2.txt
 var bundledV2 []byte
 
-const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
-const releaseBase = "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
+const rawBase = "https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/"
+const releaseBase = "https://github.com/lampsonlnguyen/q2-toolbox/releases/download/"
 const maxV1Images = 24
 const maxV2Images = 40
 const maxZip = 16*1024*1024
@@ -70,13 +70,13 @@ func safeDir(path string) error {
 func storeDirs(root string)(string,string,error){
  lock:=filepath.Join(root,"lockscreenimage")
  dir:=filepath.Join(lock,"packs")
- cache:=filepath.Join(root,".wallpapers","cache")
- for _,p:=range []string{lock,dir,filepath.Join(root,".wallpapers"),cache}{if e:=safeDir(p);e!=nil{return "","",e}}
+ cache:=filepath.Join(root,".toolbox","cache")
+ for _,p:=range []string{lock,dir,filepath.Join(root,".toolbox"),cache}{if e:=safeDir(p);e!=nil{return "","",e}}
  return dir,cache,nil
 }
 func client() *http.Client {
  roots,_:=x509.SystemCertPool(); if roots==nil{roots=x509.NewCertPool()}
- for _,p:=range []string{"/etc/scrobble-ca.pem","/mnt/mmc/.wallpapers/cacert.pem"}{if b,e:=os.ReadFile(p);e==nil{roots.AppendCertsFromPEM(b)}}
+ for _,p:=range []string{"/etc/scrobble-ca.pem","/mnt/mmc/.toolbox/cacert.pem"}{if b,e:=os.ReadFile(p);e==nil{roots.AppendCertsFromPEM(b)}}
  return &http.Client{Timeout:3*time.Minute,Transport:&http.Transport{TLSClientConfig:&tls.Config{RootCAs:roots,MinVersion:tls.VersionTLS12},ResponseHeaderTimeout:20*time.Second},CheckRedirect:func(req *http.Request,via []*http.Request)error{
   if len(via)>5||req.URL.Scheme!="https"{return errors.New("Unsafe redirect")}
   switch req.URL.Hostname(){case "github.com","raw.githubusercontent.com","release-assets.githubusercontent.com","objects.githubusercontent.com","github-releases.githubusercontent.com":return nil};return errors.New("Unexpected host")
@@ -84,7 +84,7 @@ func client() *http.Client {
 }
 func fetch(ctx context.Context,c *http.Client,url string,w io.Writer,limit int,progress func(int)) (int,error){
  req,e:=http.NewRequestWithContext(ctx,"GET",url,nil);if e!=nil{return 0,e}
- req.Header.Set("User-Agent","q2-wallpapers")
+ req.Header.Set("User-Agent","q2-toolbox")
  resp,e:=c.Do(req);if e!=nil{return 0,e};defer resp.Body.Close()
  if resp.StatusCode!=200||resp.ContentLength>int64(limit){return 0,fmt.Errorf("HTTP %d or oversized asset",resp.StatusCode)}
  buf:=make([]byte,16384);n:=0

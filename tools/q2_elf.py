@@ -37,7 +37,7 @@ def main():
         raise SystemExit("Q2 ELF ABI or executable permission missing")
     if args.archive:
         with zipfile.ZipFile(args.archive) as z:
-            entry = z.getinfo(".wallpapers/q2-wallpapers")
+            entry = z.getinfo(".toolbox/q2-toolbox")
             if z.read(entry) != data or not (entry.external_attr >> 16) & stat.S_IXUSR:
                 raise SystemExit("ZIP executable differs or lacks execute permission")
     print("Q2 MIPS NaN-2008 executable and package verified")

@@ -1,12 +1,12 @@
-# Q2 Wallpapers
+# Q2 Toolbox
 
 A shared, public wallpaper library for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). These wallpapers are intended for **any Q2 card app**, including [Q2 Ambient](https://github.com/lampsonlnguyen/q2-ambient), music players, clocks, games, screensavers and other applications that support custom backgrounds.
 
 The library is independent of any application. No GitHub account, API token, or additional firmware service is required to download public packs.
 
-## Install the Wallpapers card app
+## Install the Toolbox card app
 
-Download `wallpapers.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Wallpapers**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.wallpapers/` folder.
+Download `toolbox.zip` from the card app release, extract it at the SD card root, then open **Library → Apps → Toolbox**. Enable Wi-Fi before opening the app. The store downloads from GitHub, caches the catalog and thumbnails, and installs verified packs into `/mnt/mmc/lockscreenimage/packs/<id>-<version>/` (the SD card's `/lockscreenimage/packs/` folder). Installed packs remain available offline and independent of the card app's own `.toolbox/` folder.
 
 - Wheel or Previous/Next: browse rows or switch tabs (side buttons switch tabs).
 - Centre opens a collection, then opens the highlighted wallpaper in a clean full-screen preview. The gallery displays six thumbnails per page. Play/Pause or the button at the bottom downloads or removes a pack (removal asks first, with Cancel chosen).
@@ -17,7 +17,7 @@ Ambient reads completed shared packs automatically at launch and when opening it
 
 ## Download wallpapers
 
-1. Browse [Releases](https://github.com/lampsonlnguyen/q2-wallpapers/releases) or read the [pack catalog](https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt).
+1. Browse [Releases](https://github.com/lampsonlnguyen/q2-toolbox/releases) or read the [pack catalog](https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/catalog.txt).
 2. Download a pack's ZIP asset and extract it.
 3. Copy the desired wallpaper files into the destination documented by your card app. Apps that support the shared library can read the managed `lockscreenimage/packs/` subtree. Other apps may still require their own destination or image format.
 
@@ -29,7 +29,7 @@ Apps that accept PNG rather than RGB565 can use the original artwork in [assets/
 
 ```sh
 curl --fail --silent --show-error \
-  https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/catalog.txt \
+  https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/catalog.txt \
   -o catalog.txt
 ```
 
@@ -49,9 +49,9 @@ Construct download URLs from the catalog fields using the following fixed endpoi
 
 | Resource | URL |
 | --- | --- |
-| Pack ZIP | `https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/<tag>/<id>.zip` |
-| Thumbnail | `https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/previews/<id>-<version>.rgb565` |
-| Detail preview | `https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/previews/<id>-<version>-detail.rgb565` |
+| Pack ZIP | `https://github.com/lampsonlnguyen/q2-toolbox/releases/download/<tag>/<id>.zip` |
+| Thumbnail | `https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/previews/<id>-<version>.rgb565` |
+| Detail preview | `https://raw.githubusercontent.com/lampsonlnguyen/q2-toolbox/main/previews/<id>-<version>-detail.rgb565` |
 
 IDs, versions and tags must match ASCII `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and must not contain `..`. Do not interpret titles as paths. Cap catalog size at 64 KiB and reject invalid or duplicate entries. Cache the last valid catalog for offline use. New packs and versions can be discovered without rebuilding your app.
 
@@ -67,7 +67,7 @@ BYTES='size-from-catalog'
 
 curl --fail --location --proto '=https' --proto-redir '=https' \
   --max-filesize 8388608 \
-  "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/$TAG/$ID.zip" \
+  "https://github.com/lampsonlnguyen/q2-toolbox/releases/download/$TAG/$ID.zip" \
   -o "$ID.zip.part"
 test "$(wc -c < "$ID.zip.part")" -eq "$BYTES" &&
   printf '%s  %s\n' "$SHA256" "$ID.zip.part" | sha256sum -c - &&

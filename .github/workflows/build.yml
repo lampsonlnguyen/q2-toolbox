@@ -20,14 +20,14 @@ jobs:
       - run: go test -race ./...
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       - run: sh build.sh
-      - run: unzip -t dist/wallpapers.zip && file dist/.wallpapers/q2-wallpapers | grep -E 'ELF 32-bit LSB.*MIPS'
-      - run: python3 tools/q2_elf.py --check dist/.wallpapers/q2-wallpapers dist/wallpapers.zip
+      - run: unzip -t dist/toolbox.zip && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
+      - run: python3 tools/q2_elf.py --check dist/.toolbox/q2-toolbox dist/toolbox.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: wallpapers-card
-          path: dist/wallpapers.zip
+          name: toolbox-card
+          path: dist/toolbox.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.3.4')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -35,12 +35,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: wallpapers-card
+          name: toolbox-card
           path: dist
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.3.4; fi
-          gh release create "$tag" dist/wallpapers.zip --target "$GITHUB_SHA" --title "$tag" --notes "Support up to 40 RGBA8888 wallpapers per v2 collection, including the updated Anime Girls pack. Retain legacy pack compatibility. Physical-device retest required."
+          gh release create "$tag" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "Q2 Toolbox card app. Physical-device retest required."

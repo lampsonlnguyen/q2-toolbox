@@ -69,7 +69,7 @@ def main():
     for pack,folder in collections(ROOT).items():
         fp=fingerprint(folder)
         previous=old.get(pack,{})
-        if previous.get("fingerprint")==fp and previous.get("title")==folder.name:
+        if previous.get("fingerprint")==fp and previous.get("title")==folder.name and subprocess.run(["gh","release","view",previous["row"].split("\t")[6]],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:
             rows.append(previous["row"])
             new[pack]=previous
             print("Unchanged:",folder.name)
