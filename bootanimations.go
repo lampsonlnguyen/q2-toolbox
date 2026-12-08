@@ -11,7 +11,7 @@ import (
  "path/filepath"
  "strings"
 )
-const bootBase = rawBase + "assets/boot_animations/ready/"
+const bootBase = rawBase + "assets/boot_animations/"
 const bootMax = 512*1024
 type bootEntry struct { file,title,digest string }
 func bootCatalog(data []byte)([]bootEntry,error){
