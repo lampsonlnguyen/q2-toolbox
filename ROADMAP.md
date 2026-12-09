@@ -24,7 +24,7 @@ Target: Shanling Q2, Q2 Pod 2.0.0+ and Q2Emulator. Adapt the Customizer v2 hando
 - [ ] Validate Minimal, Modern and Compact themes, light mode and rounded corners; preserve existing assets and settings.
 
 ## P3 — Default album art and icon packs
-- [ ] Generate seven square default cover variants: play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels; verify firmware filenames.
+- [ ] Generate seven square default cover variants (implementation under review; hardware validation pending): play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels; verify firmware filenames.
 - [ ] Import validated PNG/GIF icon packs with matching firmware asset names; stage in RAM and bind-mount only allowlisted destinations.
 - [ ] Support Now Playing page dots via two #RRGGBB values in dots.txt; patch verified slide_indicator1 fields only and reject unknown layouts.
 - [ ] Account for Minimal monochrome icons, Modern/Compact full color, white active quick-settings icons and 375×30 bar.png.

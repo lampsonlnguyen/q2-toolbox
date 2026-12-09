@@ -29,7 +29,7 @@ jobs:
             dist/toolbox.zip
             dist/toolbox-apply.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.1.0-beta.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.4.0-beta.1')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -44,7 +44,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.1.0-beta.1; fi
+          if [ "$tag" = main ]; then tag=v0.4.0-beta.1; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" "${flags[@]}" dist/toolbox.zip dist/toolbox-apply.zip --target "$GITHUB_SHA" --title "$tag" --notes "Q2 Toolbox card app. Physical-device retest required."
+          notes="Q2 Toolbox card app. Physical-device retest required."
+          if [[ "$tag" == v0.4.0-beta.1 ]]; then
+            notes="Boot Animations now plays a full-screen preview after download. Default Album Art generates seven firmware cover sizes from a PNG or JPEG. Extract both ZIPs to the microSD root to test both features. Physical-device validation is pending."
+          fi
+          gh release create "$tag" "${flags[@]}" dist/toolbox.zip dist/toolbox-apply.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"

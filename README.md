@@ -2,7 +2,7 @@
 
 A centralized customization card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). Browse downloadable artwork, manage lock screen images, switch system fonts and Now Playing backgrounds, and download startup animations from one application.
 
-**Current beta: [v0.1.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.1.0-beta.1)** — automated tests, MIPS build and package checks passed. Physical-device validation of the integrated beta is still required.
+**Current beta: [v0.4.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.4.0-beta.1)** — automated tests, MIPS build and package checks passed. Physical-device validation of the integrated beta is still required.
 
 See the [development roadmap](ROADMAP.md) for planned features and validation priorities.
 
@@ -14,15 +14,16 @@ See the [development roadmap](ROADMAP.md) for planned features and validation pr
 | Lock Screen | Preview installed wallpapers and add or remove Toolbox-owned lock screen exports (five custom images total) |
 | Fonts | Select local TrueType fonts or restore the stock font |
 | Now Playing Backgrounds | Select local PNG/JPEG images, preview them and restore stock backgrounds (Minimal and Modern themes) |
-| Boot Animations | Browse remote GIF thumbnails and download compatible startup animations |
+| Default Album Art | Choose a local image for albums without embedded artwork |
+| Boot Animations | Download and play a full-screen preview of a startup GIF |
 
 Toolbox uses the firmware's theme, accent, light mode, rounded corners and clickwheel sensitivity. More customization categories can be added independently of the wallpaper store.
 
 ## Installation
 
-1. Download [toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.1.0-beta.1/toolbox.zip).
+1. Download [toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.4.0-beta.1/toolbox.zip).
 2. Extract it to the root of your microSD card, preserving the hidden `.toolbox/` directory.
-3. For system fonts and Now Playing backgrounds, also download and extract [toolbox-apply.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.1.0-beta.1/toolbox-apply.zip). The helper is optional for wallpapers, lock screens and GIF downloads.
+3. For default album art, system fonts and Now Playing backgrounds, also download and extract [toolbox-apply.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.4.0-beta.1/toolbox-apply.zip). The helper is optional for wallpapers, lock screens and GIF downloads.
 4. Enable Wi-Fi and open **Library → Apps → Toolbox**.
 
 If upgrading from the old Wallpapers card app, remove the old app separately if you no longer need it. Do not delete `lockscreenimage/packs/` or your exported lock screen images: Toolbox reuses that shared library. Old app caches are not migrated automatically.
@@ -38,7 +39,8 @@ Toolbox
 ├── Lock Screen
 ├── Fonts
 ├── Now Playing Backgrounds
-└── Boot Animations
+├── Boot Animations
+└── Default Album Art
 ```
 
 ### Controls
@@ -102,7 +104,7 @@ The helper uses temporary bind mounts rather than rewriting firmware files. It p
 
 ## Boot Animations
 
-Open **Toolbox → Boot Animations**, highlight a GIF and press Centre to download it. A matching JPEG preview is generated for the firmware picker. Use Q2 Pod's Startup Screen setting to activate the animation.
+Open **Toolbox → Boot Animations**, highlight a GIF and press Centre to download it and start a looping preview. Press Back or Centre, or tap the screen, to close the preview. A matching JPEG preview is generated for the firmware picker. Use Q2 Pod's Startup Screen setting to activate the animation.
 
 The content library validates 375 × 320 GIFs with a maximum 512 KiB file size, 3-second duration and approximately 15 FPS. GIF data is verified against the catalog digest before installation. Downloads are saved to `.q2/bootanimations/`.
 
@@ -135,7 +137,7 @@ SD card/
         └── *.jpg
 ```
 
-To uninstall safely, restore Stock for both system customization categories, run Toolbox Apply, and set Boot to back to Q2 Pod before removing the app/helper directories. Shared artwork, favourites, exported lock screens and downloaded animations remain independent of Toolbox.
+To uninstall safely, restore Stock for fonts, backgrounds and default album art, run Toolbox Apply, and set Boot to back to Q2 Pod before removing the app/helper directories. Shared artwork, favourites, exported lock screens and downloaded animations remain independent of Toolbox.
 
 ## Planned integrated customization (Beta 2)
 
@@ -220,3 +222,7 @@ Please report issues with firmware version, theme, reproduction steps and releva
 ## Attribution
 
 Font and Now Playing customization behavior is adapted from [q2-customizer](https://github.com/wansimon91-eng/q2-customizer), introduced to the Q2 Pod app catalog in [PR #704](https://github.com/DiamondBond/q2-pod/pull/704). See [NOTICE-customizer.txt](NOTICE-customizer.txt) and packaged font notices. Wallpaper content and artwork rights are maintained in q2-wallpapers.
+
+## Default Album Art
+
+Copy trusted PNG or JPEG images (up to 8 MiB) to `.toolbox/covers/`, select one under Default Album Art, then run Toolbox Apply. The helper generates seven square default-cover sizes and temporarily bind-mounts them over existing firmware assets. Select Stock and run the helper again to remove the overlays. Physical-device asset-path verification is pending. Failed mounting may restore stock rather than the previous custom cover.

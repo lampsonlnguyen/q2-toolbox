@@ -1,13 +1,13 @@
 package main
 import("image";"image/draw";"path/filepath")
-var toolboxSections=[]string{"Wallpapers","Lock Screen","Fonts","Now Playing Backgrounds","Boot Animations"}
-const toolboxRow=46
+var toolboxSections=[]string{"Wallpapers","Lock Screen","Fonts","Now Playing Backgrounds","Boot Animations","Default Album Art"}
+const toolboxRow=38
 func(s *store) drawHome(im *image.RGBA){
  titleBar(im,"Toolbox")
  for i,label:=range toolboxSections{y:=barHeight()+12+i*toolboxRow;ink:=ui.ink;if i==s.homeIndex{chosenRow(im,y,toolboxRow);ink=ui.pickInk};rowFace().text(im,rowX(),y,295,toolboxRow,alignLeft,tr(label),ink);chevron(im,y+toolboxRow/2,i==s.homeIndex,ink)}
  sans14.text(im,viewW/2,barHeight()+246,320,30,alignCentre,"Customize your Q2",ui.quiet)
 }
-func(s *store) openSection(){s.home=false;switch s.homeIndex{case 0:s.changeTab(0);if s.c!=nil{s.refresh()};case 1:s.changeTab(1);s.openGallery(pack{ID:"@lockscreen",Title:"Lock Screen Images"});case 2:s.openCustom(customFont);case 3:s.openCustom(customBG);case 4:s.changeTab(3)}}
+func(s *store) openSection(){s.home=false;switch s.homeIndex{case 0:s.changeTab(0);if s.c!=nil{s.refresh()};case 1:s.changeTab(1);s.openGallery(pack{ID:"@lockscreen",Title:"Lock Screen Images"});case 2:s.openCustom(customFont);case 3:s.openCustom(customBG);case 4:s.changeTab(3);case 5:s.openCustom(customCover)}}
 func(s *store) handleHome(e event,w *wheelMotion)bool{
  if e.kind=='w'{s.homeIndex=min(max(s.homeIndex+w.eventSteps(e),0),len(toolboxSections)-1)}
  if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:return true;case keyPrev:s.homeIndex=max(0,s.homeIndex-1);case keyNext:s.homeIndex=min(len(toolboxSections)-1,s.homeIndex+1);case keyCentre:s.openSection()}}
@@ -20,21 +20,21 @@ func(s *store) openCustom(k customKind){
  if n,e:=selected(s.root,k);e==nil{for i,v:=range s.customItems{if v==n{s.customIndex=i;break}}};s.loadCustomPreview()
 }
 func(s *store) loadCustomPreview(){
- s.customPreview=nil;if s.custom!=customBG||s.customIndex<1||s.customIndex>=len(s.customItems){return}
+ s.customPreview=nil;if (s.custom!=customBG&&s.custom!=customCover)||s.customIndex<1||s.customIndex>=len(s.customItems){return}
  b,e:=customRead(filepath.Join(customDir(s.root,s.custom),s.customItems[s.customIndex]),assetLimit);if e!=nil{s.customMessage=e.Error();return}
- im,e:=backgroundImage(b);if e!=nil{s.customMessage=e.Error();return};s.customPreview=backgroundScale(im,128,98)
+ im,e:=backgroundImage(b);if e!=nil{s.customMessage=e.Error();return};if s.custom==customCover{s.customPreview=backgroundScale(im,98,98)}else{s.customPreview=backgroundScale(im,128,98)}
 }
 func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.customIndex{s.customIndex=i;s.loadCustomPreview()}}
 func(s *store) chooseCustom(){if s.customIndex<0||s.customIndex>=len(s.customItems){return};if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return};s.customMessage="Saved. Run Toolbox Apply to activate."}
 func(s *store) drawCustom(im *image.RGBA){
- title:="Fonts";if s.custom==customBG{title="Now Playing Backgrounds"};titleBar(im,title)
+ title:="Fonts";if s.custom==customBG{title="Now Playing Backgrounds"};if s.custom==customCover{title="Default Album Art"};titleBar(im,title)
  active,_:=selected(s.root,s.custom);top:=barHeight()+12;start:=s.customIndex/5*5
- for i:=start;i<len(s.customItems)&&i<start+5;i++{y:=top+(i-start)*42;ink:=ui.ink;label:=s.customItems[i];if label==""{label="Stock"};if active==s.customItems[i]{label="* "+label};if i==s.customIndex{chosenRow(im,y,42);ink=ui.pickInk};width:=310;if s.custom==customBG{width=180};rowFace().text(im,rowX(),y,width,42,alignLeft,label,ink)}
- if s.custom==customBG{rect(im,230,top+15,128,98,ui.rest);if s.customPreview!=nil{draw.Draw(im,image.Rect(230,top+15,358,top+113),s.customPreview,image.Point{},draw.Src)};sans14.text(im,294,top+116,138,24,alignCentre,"Live preview",ui.quiet);sans14.text(im,294,top+142,138,24,alignCentre,"Minimal / Modern",ui.quiet)}
+ for i:=start;i<len(s.customItems)&&i<start+5;i++{y:=top+(i-start)*42;ink:=ui.ink;label:=s.customItems[i];if label==""{label="Stock"};if active==s.customItems[i]{label="* "+label};if i==s.customIndex{chosenRow(im,y,42);ink=ui.pickInk};width:=310;if s.custom==customBG||s.custom==customCover{width=180};rowFace().text(im,rowX(),y,width,42,alignLeft,label,ink)}
+ if s.custom==customBG||s.custom==customCover{rect(im,230,top+15,128,98,ui.rest);if s.customPreview!=nil{draw.Draw(im,image.Rect(230,top+15,230+s.customPreview.Bounds().Dx(),top+113),s.customPreview,image.Point{},draw.Src)};sans14.text(im,294,top+116,138,24,alignCentre,"Live preview",ui.quiet);if s.custom==customBG{sans14.text(im,294,top+142,138,24,alignCentre,"Minimal / Modern",ui.quiet)}}
  sans14.text(im,viewW/2,top+212,345,34,alignCentre,s.customMessage,ui.quiet);sans14.text(im,viewW/2,top+246,345,22,alignCentre,"Play: rescan   Back: Toolbox",ui.quiet)
 }
 func(s *store) handleCustom(e event,w *wheelMotion)bool{
  if e.kind=='w'{s.customMove(s.customIndex+w.eventSteps(e))}
  if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:s.backHome();case keyCentre:s.chooseCustom();case keyPrev:s.customMove(s.customIndex-1);case keyNext:s.customMove(s.customIndex+1);case keyPlay:s.openCustom(s.custom)}}
- if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&(s.custom!=customBG||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
+ if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&((s.custom!=customBG&&s.custom!=customCover)||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
 }

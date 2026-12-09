@@ -24,12 +24,12 @@ const (
  assetLimit=8*1024*1024
 )
 type customKind string
-const(customFont customKind="fonts";customBG customKind="backgrounds")
+const(customFont customKind="fonts";customBG customKind="backgrounds";customCover customKind="covers")
 func customBase(root string)string{return filepath.Join(root,".toolbox")}
 func customDir(root string,k customKind)string{return filepath.Join(customBase(root),string(k))}
 func selectionPath(root string,k customKind)string{return filepath.Join(customBase(root),"active_"+string(k)+".txt")}
 func initCustom(root string)error{
- for _,d:=range []string{customBase(root),customDir(root,customFont),customDir(root,customBG)}{if e:=safeDir(d);e!=nil{return e}};return nil
+ for _,d:=range []string{customBase(root),customDir(root,customFont),customDir(root,customBG),customDir(root,customCover)}{if e:=safeDir(d);e!=nil{return e}};return nil
 }
 func customName(k customKind,n string)bool{
  if n==""||len(n)>120||strings.HasPrefix(n,".")||strings.ContainsAny(n,"/\\\x00\r\n"){return false}
@@ -110,5 +110,5 @@ func applyBackground(root string)error{
 }
 func applyCustomizations(root string)error{
  if e:=initCustom(root);e!=nil{return e};if e:=safeDir(customTmp);e!=nil{return e};if e:=os.Chmod(customTmp,0700);e!=nil{return e}
- return errors.Join(applyFont(root),applyBackground(root))
+ return errors.Join(applyFont(root),applyBackground(root),applyCovers(root))
 }
