@@ -5,6 +5,7 @@ import (
  "errors"
  "fmt"
  "image"
+ "image/gif"
  "log"
  "net/http"
  "os"
@@ -19,10 +20,11 @@ func preview(im *image.RGBA,x,y int,b []byte){
  if len(b)!=thumbBytes {rect(im,x,y,94,80,ui.rest);return}
  drawRaw(im,x,y,94,80,b,94,80)
 }
-type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage; boots []bootEntry }
+type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage; boots []bootEntry; animation *gif.GIF }
 type store struct {
  home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
  bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
+ bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
  root,dir,cache string; c *http.Client; packs []pack
  index,tab int; message string; busy string; cancel context.CancelFunc
  local []pack; pending *pack
@@ -161,6 +163,7 @@ func main(){
  w:=wheelMotion{units:wheelUnits(configFile)}
  im:=image.NewRGBA(image.Rect(0,0,375,320))
  timer:=time.NewTicker(150*time.Millisecond);defer timer.Stop()
+ bootTimer:=time.NewTicker(25*time.Millisecond);defer bootTimer.Stop()
  s.favorites=loadFavorites(s.dir);dirty:=true
  for {
   if dirty{s.draw(im);if e:=scr.present(im);e!=nil{log.Print(e);return};dirty=false}
@@ -176,12 +179,13 @@ func main(){
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
    case "BOOTCAT":if r.err!=nil{s.bootMessage="Catalog unavailable"}else{s.bootEntries=r.boots;s.bootIndex=min(s.bootIndex,max(0,len(r.boots)-1));s.bootMessage="Choose a GIF to download"}
-   case "BOOTGET":if r.err!=nil{s.bootMessage="Download failed";log.Print(r.err)}else{s.bootMessage="Saved. Apply in Display settings."}
+   case "BOOTGET":if r.err!=nil{s.bootMessage="Download failed";log.Print(r.err)}else{s.bootMessage="Saved. Apply in Display settings.";if !s.home&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
    case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
    case "PREVIEW","IMAGE","BOOTPREVIEW":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}
    case "DOWNLOADING":s.local=localPacks(s.dir);if r.err!=nil{if errors.Is(r.err,context.Canceled){s.message="Cancelled"}else{s.message="Download failed";log.Print(r.err)}}else{s.message="Pack installed";s.local=localPacks(s.dir);s.clamp();if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
    };if !s.home&&s.custom==""&&s.tab==3&&s.bootPending{s.bootPending=false;s.getBoot()};if !s.home&&s.custom==""&&s.tab==3&&r.kind!="BOOTCAT"&&r.kind!="BOOTGET"&&len(s.bootEntries)==0&&s.bootMessage==""{s.refreshBoot()};if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if !s.home&&s.custom==""&&s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
+  case <-bootTimer.C:if s.advanceBootPreview(time.Now()){dirty=true}
   case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }
  }
