@@ -11,6 +11,7 @@ import (
  "time"
  "image/jpeg"
  "os"
+ "os/exec"
  "path/filepath"
  "strings"
 )
@@ -82,8 +83,8 @@ func(s *store) requestBootThumb(){
  }
 }
 func(s *store) drawBoot(im *image.RGBA){
- if s.bootAnimation!=nil{draw.Draw(im,im.Bounds(),s.bootCanvas,image.Point{},draw.Src);return}
- titleBar(im,"Boot Animations");sans14.text(im,viewW/2,barHeight(),320,tabsHeight(),alignCentre,"Download GIFs; apply in Display settings",ui.quiet)
+ if s.bootAnimation!=nil{draw.Draw(im,im.Bounds(),s.bootCanvas,image.Point{},draw.Src);rect(im,0,viewH-32,viewW,32,ui.rest);sans14.text(im,viewW/2,viewH-32,viewW-32,32,alignCentre,"Centre: use at startup    Back: close",ui.ink);return}
+ titleBar(im,"Boot Animations");sans14.text(im,viewW/2,barHeight(),320,tabsHeight(),alignCentre,"Choose a GIF to preview",ui.quiet)
  start:=s.bootIndex/2*2
  for i:=start;i<len(s.bootEntries)&&i<start+2;i++{
   p:=s.bootEntries[i];y:=rowsTop()+(i-start)*rowHeight;ink:=ui.ink
@@ -96,7 +97,19 @@ func(s *store) drawBoot(im *image.RGBA){
  msg:=s.bootMessage;if s.busy=="BOOTCAT"{msg="Checking GitHub..."};if s.busy=="BOOTGET"{msg="Loading GIF..."}
  sans14.text(im,viewW/2,rowsTop()+2*rowHeight,300,42,alignCentre,msg,ui.quiet)
 }
-func(s *store) handleBoot(e event,w *wheelMotion)bool{if s.bootAnimation!=nil{if (e.kind=='k'&&e.act=='u'&&(e.code==keyReturn||e.code==keyCentre))||(e.kind=='t'&&e.act=='u'){s.bootAnimation=nil;s.bootCanvas=nil;s.bootRestore=nil};return false};if s.busy=="BOOTGET"{if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.cancel()};return false};if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.backHome()};case keyPrev:s.bootIndex=max(0,s.bootIndex-1);case keyNext:s.bootIndex=min(max(0,len(s.bootEntries)-1),s.bootIndex+1);case keyCentre:if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){s.bootIndex=i;if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()}}}};return false}
+func(s *store) handleBoot(e event,w *wheelMotion)bool{if s.bootAnimation!=nil{
+  apply:=e.kind=='k'&&e.act=='u'&&e.code==keyCentre || e.kind=='t'&&e.act=='u'&&e.y>=viewH-32
+  close:=e.kind=='k'&&e.act=='u'&&e.code==keyReturn || e.kind=='t'&&e.act=='u'
+  if apply||close{
+   s.bootAnimation=nil;s.bootCanvas=nil;s.bootRestore=nil
+   if apply && s.bootIndex>=0 && s.bootIndex<len(s.bootEntries){
+    path:=filepath.Join(s.root,".q2","bootanimations",s.bootEntries[s.bootIndex].file)
+    s.bootMessage="Setting startup animation..."
+    s.start("BOOTAPPLY",func(ctx context.Context) result {return result{err:activateBoot(ctx,path)}})
+   }
+  }
+  return false
+ };if s.busy=="BOOTAPPLY"{return false};if s.busy=="BOOTGET"{if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.cancel()};return false};if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.backHome()};case keyPrev:s.bootIndex=max(0,s.bootIndex-1);case keyNext:s.bootIndex=min(max(0,len(s.bootEntries)-1),s.bootIndex+1);case keyCentre:if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){s.bootIndex=i;if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()}}}};return false}
 
  // Generate the firmware thumbnail once at download time, not while browsing Settings.
 func saveBoot(dir,name string,data []byte) error {
@@ -138,3 +151,12 @@ func saveBootDecoded(dir,name string,data []byte,animation *gif.GIF) error {
   delay:=100*time.Millisecond;if i<len(g.Delay){delay=max(delay,time.Duration(g.Delay[i])*10*time.Millisecond)}
   s.bootNext=now.Add(delay);return true
  }
+
+func activateBoot(ctx context.Context, path string) error {
+ const helper="/usr/bin/q2animprep"
+ if _,err:=os.Stat(helper);os.IsNotExist(err){return fmt.Errorf("Firmware lacks startup GIF support")}
+ for _,mode:=range []string{"--preview","--select"}{
+  if err:=exec.CommandContext(ctx,helper,mode,path).Run();err!=nil{return fmt.Errorf("Could not set startup animation")}
+ }
+ return nil
+}
