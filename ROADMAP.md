@@ -2,6 +2,26 @@
 
 Target: Shanling Q2, Q2 Pod 2.0.0+ and Q2Emulator. Adapt the Customizer v2 handoff to the existing Go Toolbox architecture. All unchecked items are proposed or awaiting validation; no release dates are committed.
 
+## One-app integration
+
+The user installs one `toolbox.zip` and opens **Toolbox**. Selecting or restoring a customization there should complete the operation, including any required firmware restart. The current release uses a separately installed takeover helper for fonts, backgrounds and default covers.
+
+| Feature | Available on main | Acceptance for the integrated release |
+| --- | --- | --- |
+| Lock screen | Export or remove owned images, with a five-image limit | Select the active picture through the firmware picker logic. Verify the running lock screen and selection after reboot. Removing the active export must select a valid fallback. |
+| System font | Select a validated TTF or Stock and apply through the helper | Apply and restore from Fonts. Verify multilingual text and recovery after an invalid selection. |
+| Boot animation | Preview and activate a downloaded GIF on firmware with the compatible q2animprep commands (PR #5) | Verify the selected animation on next power-on, provide an in-app Default action and retain previews on unsupported firmware. |
+| Now Playing background | Preview a local image and apply through the helper | Apply or restore from its menu and verify the result in each supported theme. |
+| Default album art | Generate seven cover sizes and apply through the helper | Apply or restore from its menu. Verify each firmware view with an album missing artwork and one with embedded art. |
+| Wallpapers | Browse, download, update and manage packs and favourites | Preserve installed content, previews and favourites across upgrade and restore. |
+
+### Delivery order
+
+1. Add the firmware operations for selecting an active lock screen and cleanly handing off from Toolbox for changes that require a UI restart. Detect support at runtime. Keep GIF activation on the existing compatible firmware path.
+2. Connect the Toolbox controls and internal helper. Show success only after application completes. Surface failures and preserve a usable setting after interruption. Verify playback position and Wi-Fi preference across handoff.
+3. Migrate from the two-ZIP beta. Preserve saved selections and user files. Handle an existing helper selected as the boot target before retiring its entry. Keep the existing working apply route on older firmware.
+4. Verify opt-in reapplication after a cold boot, the Play/Pause bypass, Stock restoration and startup with the SD card removed. The integrated release requires all four. Record the firmware revision and hardware results before retiring the separate helper.
+
 ## P0 — Safety and compatibility
 - [ ] Never modify xImage, rootfs.squashfs or the firmware partition. Use validated, owned temporary bind mounts and atomic staging.
 - [ ] Verify stock restoration, SD removal, power loss, missing assets, mount conflicts and partial failures. Persistent /mnt/data overrides need explicit backups and restoration; SD removal alone may not restore them.
@@ -12,7 +32,7 @@ Target: Shanling Q2, Q2 Pod 2.0.0+ and Q2Emulator. Adapt the Customizer v2 hando
 - [ ] Validate existing default.ttf TrueType selection, 8 MiB limit, stock restore and multilingual rendering on hardware.
 - [ ] Add font previews, glyph coverage guidance and actionable validation errors.
 - [ ] Investigate global CJK font override (/mnt/data/q2-cjk.ttf), separate from default.ttf; verify TTF/OTF compatibility, memory usage and native theme 128 KiB font limit.
-- [ ] Implement one ZIP and one visible app with firmware-managed apply helper, subject to upstream Q2 Pod PR #724 or equivalent supported API.
+- [ ] Implement one ZIP and one visible app with firmware-managed apply helper, using a supported firmware handoff. PR #724 concerned startup GIFs, a separate capability.
 - [ ] Provide explicit Auto-Apply on Boot toggle, preserve bypass and recovery, and reapply saved overlays before demo starts. Measure against the handoff's ~0.1 s overlay target. Do not change boot-target without consent.
 - [ ] Preserve Wi-Fi preference, playback state and normal card-app lifecycle; retain beta 1 fallback on unsupported firmware.
 
@@ -24,7 +44,7 @@ Target: Shanling Q2, Q2 Pod 2.0.0+ and Q2Emulator. Adapt the Customizer v2 hando
 - [ ] Validate Minimal, Modern and Compact themes, light mode and rounded corners; preserve existing assets and settings.
 
 ## P3 — Default album art and icon packs
-- [ ] Generate seven square default cover variants (implementation under review; hardware validation pending): play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels; verify firmware filenames.
+- [x] Generate seven square default cover variants: play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels.\n- [ ] Verify all seven target filenames and rendered covers on hardware.
 - [ ] Import validated PNG/GIF icon packs with matching firmware asset names; stage in RAM and bind-mount only allowlisted destinations.
 - [ ] Support Now Playing page dots via two #RRGGBB values in dots.txt; patch verified slide_indicator1 fields only and reject unknown layouts.
 - [ ] Account for Minimal monochrome icons, Modern/Compact full color, white active quick-settings icons and 375×30 bar.png.
