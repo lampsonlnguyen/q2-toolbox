@@ -21,7 +21,8 @@ for src in native/store_worker.c "$MINIZ_SRC/miniz.c" "$MINIZ_SRC/miniz_zip.c" "
   obj=$(basename "$src" .c)
   "$zig" cc -target mipsel-linux-gnueabihf.2.28 -mcpu=mips32r2+nan2008+fp64 -Os -ffunction-sections -fdata-sections -fno-stack-protector -DMINIZ_NO_DEFLATE_APIS -I"$MINIZ_SRC" -I"$build/include" -c "$src" -o "$build/$obj.o"
 done
-"$zig" cc -target mipsel-linux-gnueabihf.2.28 -mcpu=mips32r2+nan2008+fp64 -s -nostdlib -no-pie -Wl,--gc-sections,-e,__start,--dynamic-linker,/lib/ld-linux-mipsn8.so.1,--allow-shlib-undefined "$build"/*.o "$Q2_SYSROOT/lib/libc.so.6" "$Q2_SYSROOT/usr/lib/libcurl.so.4" "$Q2_SYSROOT/usr/lib/libcrypto.so.1.1" -o "$stage/store"
+"$zig" ld.lld -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.1 --image-base=0x400000 --hash-style=sysv -z noexecstack --gc-sections -s --build-id=none --allow-shlib-undefined "$build"/*.o "$Q2_SYSROOT/lib/libc.so.6" "$Q2_SYSROOT/usr/lib/libcurl.so.4" "$Q2_SYSROOT/usr/lib/libcrypto.so.1.1" -o "$stage/store"
+readelf -l "$stage/store" | grep -F '[Requesting program interpreter: /lib/ld-linux-mipsn8.so.1]' >/dev/null
 for exe in q2-toolbox-native store; do python3 tools/q2_elf.py --check "$stage/$exe"; done
 cp catalog-v2.txt "$stage/bundled.txt"
 cp "${Q2_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}" "$stage/cacert.pem"
