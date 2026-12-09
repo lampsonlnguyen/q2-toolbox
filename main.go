@@ -179,7 +179,8 @@ func main(){
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
    case "BOOTCAT":if r.err!=nil{s.bootMessage="Catalog unavailable"}else{s.bootEntries=r.boots;s.bootIndex=min(s.bootIndex,max(0,len(r.boots)-1));s.bootMessage="Choose a GIF to download"}
-   case "BOOTGET":if r.err!=nil{s.bootMessage="Download failed";log.Print(r.err)}else{s.bootMessage="Saved. Apply in Display settings.";if !s.home&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
+   case "BOOTAPPLY":if r.err!=nil{s.bootMessage=r.err.Error()}else{s.bootMessage="Startup animation set."}
+   case "BOOTGET":if r.err!=nil{s.bootMessage="Download failed";log.Print(r.err)}else{s.bootMessage="GIF saved.";if !s.home&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
    case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
    case "PREVIEW","IMAGE","BOOTPREVIEW":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}
