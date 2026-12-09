@@ -21,6 +21,8 @@ cp /usr/share/doc/fonts-noto-cjk/copyright "$stage/NOTICE-noto-cjk.txt"
 helper=dist/.toolbox-apply
 mkdir -p "$helper"
 cp card/apply-q2app "$helper/q2app"
-cp card/q2-toolbox-apply "$helper/q2-toolbox-apply"
+zig cc -target mipsel-linux-musleabi -mcpu=mips32r2+nan2008 -msoft-float -static -Os -s \
+  native/apply.c -lm -o "$helper/q2-toolbox-apply"
+python3 tools/q2_elf.py --check "$helper/q2-toolbox-apply"
 chmod 755 "$helper/q2-toolbox-apply"
 (cd dist && rm -f toolbox-apply.zip && zip -qr toolbox-apply.zip .toolbox-apply)

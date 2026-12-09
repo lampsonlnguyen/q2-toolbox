@@ -19,6 +19,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y python3-pil python3-fonttools fonts-noto-core fonts-noto-cjk zip unzip file
       - run: go test -race ./...
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
       - run: sh build.sh
       - run: unzip -t dist/toolbox.zip && unzip -t dist/toolbox-apply.zip && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
       - run: python3 tools/q2_elf.py --check dist/.toolbox/q2-toolbox dist/toolbox.zip
