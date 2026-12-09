@@ -1,0 +1,41 @@
+name: Native C browser preview
+on:
+  push:
+    branches: [c-port]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+      - uses: actions/checkout@v4
+        with:
+          repository: richgel999/miniz
+          ref: 293d4db1b7d0ffee9756d035b9ac6f7431ef8492
+          path: build/miniz
+      - uses: actions/checkout@v4
+        with:
+          repository: DiamondBond/q2-pod
+          ref: d0d29b954aa2362c260be441e12ecc8bfe5d5160
+          path: build/q2-pod
+      - run: sudo apt-get update && sudo apt-get install -y squashfs-tools python3-pil libcurl4-openssl-dev unzip zip
+      - name: Extract link libraries from Q2 Pod 1.9.9
+        run: |
+          curl -fLsS --retry 3 https://github.com/DiamondBond/q2-pod/releases/download/1.9.9/update.tar -o build/update.tar
+          echo '789d5a6f0e1fc76e03fab49fad0d4f4524ddfbd76901b7a36a56f1f14e7daef8  build/update.tar' | sha256sum -c -
+          tar xOf build/update.tar recovery-update/rootfs.squashfs > build/root.sq
+          unsquashfs -no-progress -d build/sysroot build/root.sq 'lib/libc*' 'usr/lib/libcurl*' 'usr/lib/libcrypto*'
+      - name: Cross-compile and package
+        run: |
+          Q2_SYSROOT="$PWD/build/sysroot" MINIZ_SRC="$PWD/build/miniz" Q2_POD_SRC="$PWD/build/q2-pod" CURL_INCLUDE=/usr/include/x86_64-linux-gnu sh tools/build-native.sh
+          unzip -t dist/toolbox-native.zip
+          unzip -l dist/toolbox-native.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toolbox-native-preview
+          path: dist/toolbox-native.zip
