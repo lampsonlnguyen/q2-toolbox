@@ -30,6 +30,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 #include "boot.h"
+#include "wallpaper.h"
 #define LOGICAL_W 375
 #define LOGICAL_H 320
 #define PANEL_W 320
@@ -309,7 +310,7 @@ static int draw_ttf_text(fb_t *fb, const ttf_t *t, int x, int y_top, float px,
 }
 
 enum view { COLLECTIONS, IMAGES, PREVIEW, ONLINE, HOME, LOCAL, BOOT_ONLINE, BOOT_PREVIEW };
-struct item { char name[256], label[256]; };
+struct item { char name[256], label[256], owner[132]; };
 struct browser {
     struct item *items;
     size_t count, index, parent_index;
@@ -326,6 +327,7 @@ struct browser {
     long long next_frame;
     char preview_name[256], boot_file[96];
     int preview_category;
+    int confirm_remove;
 };
 static int compare(const void *a, const void *b) {
     return strcasecmp(((const struct item *)a)->name, ((const struct item *)b)->name);
@@ -344,6 +346,7 @@ static int load_items(struct browser *b, enum view view) {
     DIR *dir=fd<0 ? NULL : fdopendir(fd);
     if (!dir) {if(fd>=0)close(fd);return 0;}
     struct item *items=NULL; size_t n=0,capacity=0; int ok=1;
+    struct pack current;if(view==IMAGES&&!pack_marker(fd,b->collection,&current)){closedir(dir);return 0;}
     for (;;) {
         errno=0;
         struct dirent *entry=readdir(dir);
@@ -356,12 +359,12 @@ static int load_items(struct browser *b, enum view view) {
             if (!S_ISDIR(st.st_mode)) continue;
             int sub=openat(fd,name,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
             if (sub<0) continue;
-            int marked=!fstatat(sub,".pack",&st,AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode);
+            struct pack p;int marked=pack_marker(sub,name,&p);
             close(sub);
             if(!marked) continue;
         } else {
-            int width=pixel_width(name);
-            if (!width || !S_ISREG(st.st_mode) || st.st_size!=375*320*width) continue;
+            int width=wall_width(&current);char id[65];
+            if (!wall_id(&current,name,id) || !S_ISREG(st.st_mode) || st.st_size!=375*320*width) continue;
         }
         if (n==capacity) {
             if(capacity>=4096) {ok=0;break;}
@@ -370,7 +373,7 @@ static int load_items(struct browser *b, enum view view) {
             if(!p){ok=0;break;}
             items=p;
         }
-        strcpy(items[n].name,name); strcpy(items[n].label,name);
+        memset(&items[n],0,sizeof items[n]);strcpy(items[n].name,name); strcpy(items[n].label,name);
         char *end=view==IMAGES?strrchr(items[n].label,'.'):strstr(items[n].label,"-2-");
         if(end)*end=0;
         for(char *p=items[n].label;*p;p++) if(*p=='-')*p=' ';
@@ -384,7 +387,8 @@ static int load_items(struct browser *b, enum view view) {
     return 1;
 }
 static int load_picture(struct browser *b) {
-    int dir=collection_fd(b);
+    const char *owner=b->items[b->index].owner[0]?b->items[b->index].owner:b->collection;
+    int dir=openat(b->root,owner,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
     if(dir<0)return 0;
     const char *name=b->items[b->index].name;
     int fd=openat(dir,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);close(dir);
@@ -406,8 +410,41 @@ static int load_picture(struct browser *b) {
     }
     fclose(f);return ok;
 }
-static const char *sections[]={"Installed Wallpapers","Download Wallpapers","Fonts","Now Playing Backgrounds","Default Album Art","Saved Boot Animations","CJK Fonts","Static Boot Logo","List Background","Languages","Icon Packs","Charging Animation","Save & Return","Download Boot Animations"};
-static const char *folders[]={NULL,NULL,"fonts","backgrounds","covers","bootanimations","cjk-fonts","boot-logos","backdrops","lang","icons","charging",NULL,NULL};
+static int load_all(struct browser *b,int only_favorites){
+ if(b->root<0)b->root=open(PACKS,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+ char (*fav)[132]=calloc(FAV_MAX,sizeof *fav),(*seen)[132]=calloc(4096,sizeof *seen);if(!fav||!seen){free(fav);free(seen);return 0;}
+ int nf=read_favorites(PACKS "/.favorites.tsv",fav);if(nf<0){free(fav);free(seen);return 0;}
+ int root=openat(b->root,".",O_RDONLY|O_DIRECTORY);DIR *dir=root<0?NULL:fdopendir(root);
+ if(!dir){if(root>=0)close(root);free(fav);free(seen);return 0;}
+ struct item *items=calloc(4096,sizeof *items);if(!items){closedir(dir);free(fav);free(seen);return 0;}
+ size_t n=0;struct dirent *ent;
+ while(n<4096&&(ent=readdir(dir))){
+  if(!collection_name(ent->d_name))continue;
+  int fd=openat(root,ent->d_name,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);if(fd<0)continue;
+  struct pack p;if(!pack_marker(fd,ent->d_name,&p)){close(fd);continue;}
+  DIR *files=fdopendir(fd);if(!files){close(fd);continue;}struct dirent *file;
+  while(n<4096&&(file=readdir(files))){
+   char id[65],key[132];struct stat st;
+   if(!wall_id(&p,file->d_name,id)||fstatat(fd,file->d_name,&st,AT_SYMLINK_NOFOLLOW)||!S_ISREG(st.st_mode)||st.st_size!=375*320*wall_width(&p))continue;
+   snprintf(key,sizeof key,"%s/%s",p.id,id);
+   if((only_favorites&&favorite_has(fav,nf,key)<0)||favorite_has(seen,(int)n,key)>=0)continue;
+   strcpy(seen[n],key);strcpy(items[n].owner,ent->d_name);strcpy(items[n].name,file->d_name);strcpy(items[n].label,id);
+   for(char *c=items[n].label;*c;c++)if(*c=='-')*c=' ';n++;
+  }closedir(files);
+ }closedir(dir);free(fav);free(seen);
+ qsort(items,n,sizeof *items,compare);free(b->items);b->items=items;b->count=n;b->index=0;b->view=IMAGES;strcpy(b->message,n?"Centre: preview":"No matching wallpapers");return 1;
+}
+static int local_wall_action(struct browser *b,const char *mode){
+ if(!b->count)return 0;const char *owner=b->items[b->index].owner[0]?b->items[b->index].owner:b->collection;
+ pid_t pid=fork();if(pid<0)return 0;if(!pid){execl("/mnt/mmc/.toolbox/store","store",mode,owner,b->items[b->index].name,(char*)0);_exit(127);}
+ int status;while(waitpid(pid,&status,0)<0)if(errno!=EINTR)return 0;return WIFEXITED(status)&&WEXITSTATUS(status)==0;
+}
+static int remove_wall_collection(const char *name){
+ pid_t pid=fork();if(pid<0)return 0;if(!pid){execl("/mnt/mmc/.toolbox/store","store","remove",name,(char*)0);_exit(127);}
+ int status;while(waitpid(pid,&status,0)<0)if(errno!=EINTR)return 0;return WIFEXITED(status)&&WEXITSTATUS(status)==0;
+}
+static const char *sections[]={"Installed Wallpapers","Download Wallpapers","Fonts","Now Playing Backgrounds","Default Album Art","Saved Boot Animations","CJK Fonts","Static Boot Logo","List Background","Languages","Icon Packs","Charging Animation","Save & Return","Download Boot Animations","Favourites","Lock Screen","All Wallpapers"};
+static const char *folders[]={NULL,NULL,"fonts","backgrounds","covers","bootanimations","cjk-fonts","boot-logos","backdrops","lang","icons","charging",NULL,NULL,NULL,NULL,NULL};
 #define SECTION_COUNT (sizeof sections/sizeof *sections)
 #define APPLY_HELPER "/mnt/mmc/.toolbox-apply/q2-toolbox-apply"
 static int helper_call(const char *mode,const char *kind,const char *name){pid_t pid=fork();if(pid<0)return 0;if(!pid){execl(APPLY_HELPER,APPLY_HELPER,mode,kind,name,(char*)0);_exit(127);}int status;while(waitpid(pid,&status,0)<0)if(errno!=EINTR)return 0;return WIFEXITED(status)&&WEXITSTATUS(status)==0;}
@@ -517,7 +554,7 @@ static void local_preview(struct browser *b,fb_t *fb,palette_t *pal,ttf_t *font)
 }
 static void paint(struct browser *b,fb_t *fb,ttf_t *font,palette_t *pal) {
     if(b->view==BOOT_PREVIEW&&b->animation){unsigned char *p=b->animation+(size_t)b->frame*375*320*4;for(int i=0;i<375*320;i++)fb->buf[i]=0xff000000u|((uint32_t)p[4*i]<<16)|((uint32_t)p[4*i+1]<<8)|p[4*i+2];fill_rect(fb,0,288,375,32,pal->bg);draw_ttf_text(fb,font,20,294,14,"Centre: use at startup   Back: close",pal->text,355);}
-    else if(b->view==PREVIEW) memcpy(fb->buf,b->picture,sizeof(fb->buf));
+    else if(b->view==PREVIEW){memcpy(fb->buf,b->picture,sizeof(fb->buf));fill_rect(fb,0,288,375,32,pal->bg);draw_ttf_text(fb,font,15,294,14,b->message[0]?b->message:b->category==15?"Play: lock screen   Back: close":"Play: favourite   Back: close",pal->text,360);}
     else {
         fill_rect(fb,0,0,375,320,pal->bg);
         draw_ttf_text(fb,font,32,8,23,b->view==HOME?"Toolbox":b->view==LOCAL?sections[b->category]:b->view==COLLECTIONS?"My Wallpapers":b->view==ONLINE?"Download Wallpapers":b->view==BOOT_ONLINE?"Boot Animations":"Collection",pal->text,351);
@@ -529,7 +566,7 @@ static void paint(struct browser *b,fb_t *fb,ttf_t *font,palette_t *pal) {
             draw_ttf_text(fb,font,30,y+4,20,b->items[i].label,i==b->index?pal->sel_text:pal->text,preview?214:345);
         }
         if(preview)local_preview(b,fb,pal,font);
-        draw_ttf_text(fb,font,32,278,16,b->view==COLLECTIONS?"Play: browse downloads":b->message,pal->muted,345);
+        draw_ttf_text(fb,font,32,278,16,b->view==COLLECTIONS?(b->message[0]?b->message:"Play: remove collection"):b->message,pal->muted,345);
     }
     fb_present(fb);
 }
@@ -575,6 +612,7 @@ static int press(struct browser *b,int key) {
             else if(b->category==1){if(!online(b))strcpy(b->message,"Catalog unavailable");}
             else if(b->category==12)return finish_custom(b);
             else if(b->category==13){if(boot_online(b)&&!b->count)work(b,1);}
+            else if(b->category>=14){if(!load_all(b,b->category==14))strcpy(b->message,"Could not load wallpapers");}
             else if(!local_options(b))strcpy(b->message,"Could not read folder");
         }
         return 1;
@@ -588,7 +626,9 @@ static int press(struct browser *b,int key) {
         else if(key==171)local_options(b);
         return 1;
     }
-    if(key==171 && b->view==COLLECTIONS){if(!online(b))strcpy(b->message,"Catalog unavailable");return 1;}
+    if(b->view==COLLECTIONS&&key==171&&b->count){if(b->confirm_remove){int ok=remove_wall_collection(b->items[b->index].name);if(ok)load_items(b,COLLECTIONS);strcpy(b->message,ok?"Collection removed":"Removal refused");b->confirm_remove=0;}else{b->confirm_remove=1;strcpy(b->message,"Play again to remove collection");}return 1;}
+    if(b->confirm_remove){b->confirm_remove=0;b->message[0]=0;}
+    if(key==171&&(b->view==IMAGES||b->view==PREVIEW)){int ok=local_wall_action(b,b->category==15?"lockscreen":"favorite");strcpy(b->message,ok?(b->category==15?"Lock screen updated":"Favourites updated"):"Could not update wallpaper");if(ok&&b->category==14)load_all(b,1);return 1;}
     if(b->view==ONLINE){
         if(key==170)home(b);
         else if(key==171)work(b,1);
@@ -598,7 +638,8 @@ static int press(struct browser *b,int key) {
     }
     if(key==170){
         if(b->view==COLLECTIONS){home(b);return 1;}
-        if(b->view==PREVIEW)b->view=IMAGES;
+        if(b->view==PREVIEW){b->view=IMAGES;b->message[0]=0;}
+        else if(b->category>=14)home(b);
         else if(load_items(b,COLLECTIONS))move(b,(int)b->parent_index);
     } else if(key==222||key==223){
         size_t old=b->index;
@@ -610,7 +651,7 @@ static int press(struct browser *b,int key) {
             b->parent_index=b->index;
             if(!load_items(b,IMAGES))strcpy(b->message,"Could not open collection");
         } else if(b->view==IMAGES){
-            if(load_picture(b))b->view=PREVIEW;
+            if(load_picture(b)){b->view=PREVIEW;b->message[0]=0;}
             else strcpy(b->message,"Could not read wallpaper");
         } else b->view=IMAGES;
     }
@@ -672,6 +713,7 @@ static int run(struct browser *b) {
             long long now=(long long)ts.tv_sec*1000+ts.tv_nsec/1000000;
             if(now-last>140 || (k>0&&carry<0) || (k<0&&carry>0))carry=0;
             last=now;carry+=(k>200?200:k< -200?-200:k)*16;
+            if(carry/units&&b->confirm_remove){b->confirm_remove=0;b->message[0]=0;}
             move(b,-carry/units);carry%=units;
         } else if(sscanf(msg,"t u %d %d",&x,&y)==2){
             carry=0;
@@ -679,7 +721,7 @@ static int run(struct browser *b) {
             else if(b->view==PREVIEW)b->view=IMAGES;
             else if(y>=44 && y<272){
                 size_t i=b->index/6*6+(size_t)(y-44)/38;
-                if(i<b->count){if(i==b->index){if(!press(b,218))break;}else b->index=i;}
+                if(i<b->count){if(i==b->index){if(!press(b,218))break;}else {b->index=i;b->confirm_remove=0;}}
             }
         }
     }

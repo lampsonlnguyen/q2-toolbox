@@ -9,6 +9,9 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "wallpaper.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
 extern unsigned char *SHA256(const unsigned char *,size_t,unsigned char *);
 #define ORIGIN "https://raw.githubusercontent.com/lampsonlnguyen/q2-wallpapers/main/"
 #define RELEASE "https://github.com/lampsonlnguyen/q2-wallpapers/releases/download/"
@@ -176,11 +179,14 @@ static int get_boot(const char *name){
  if(ok&&!cancelled)ok=write_boot_file(path,b.data,b.size);else ok=0;
  free(b.data);return ok;
 }
+#include "wallpaper_worker.h"
 int main(int argc,char **argv){
     signal(SIGTERM,cancel);signal(SIGINT,cancel);
     if(argc==2 && !strcmp(argv[1],"refresh"))return !refresh();
     if(argc==2 && !strcmp(argv[1],"boot-refresh"))return !refresh_boot();
     if(argc==3 && !strcmp(argv[1],"boot-get"))return !get_boot(argv[2]);
+    if(argc==4&&(!strcmp(argv[1],"favorite")||!strcmp(argv[1],"lockscreen")))return !wall_action(argv[1],argv[2],argv[3]);
+    if(argc==3&&!strcmp(argv[1],"remove"))return !remove_collection(argv[2]);
     if(argc!=3||strcmp(argv[1],"install"))return 2;
     FILE *f=fopen(CACHE,"r");if(!f)f=fopen(CARD_ROOT "/.toolbox/bundled.txt","r");
     if(!f)return 1;
