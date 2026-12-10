@@ -9,6 +9,15 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+/* Zig's current libc headers declare the post-2.33 stat entry points.
+ * The Q2's glibc 2.28 exports the versioned compatibility entry points.
+ * Keep host builds on their normal libc and use the o32 firmware ABI only here. */
+#if defined(__mips__) && defined(__GLIBC__)
+extern int __fxstat(int, int, struct stat *);
+extern int __fxstatat(int, int, const char *, struct stat *, int);
+#define fstat(fd, st) __fxstat(3, (fd), (st))
+#define fstatat(fd, path, st, flags) __fxstatat(3, (fd), (path), (st), (flags))
+#endif
 #include "wallpaper.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
