@@ -34,7 +34,7 @@ jobs:
         run: |
           cc -O2 native/browser.c -lm -o /tmp/toolbox-browser
           mkdir -p /tmp/toolbox-test
-          cc -O2 -DCARD=\'"/tmp/toolbox-test"\' native/apply.c -lm -o /tmp/toolbox-apply
+          cc -O2 '-DCARD="/tmp/toolbox-test"' native/apply.c -lm -o /tmp/toolbox-apply
           /tmp/toolbox-apply --select fonts ""
           test -f /tmp/toolbox-test/active_fonts.txt
           ! /tmp/toolbox-apply --select fonts ../escape.ttf
