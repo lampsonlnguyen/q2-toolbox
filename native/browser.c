@@ -402,7 +402,7 @@ static void home(struct browser *b){
 }
 static int local_options(struct browser *b){
     int boot=b->category==5;
-    const char *base=boot?"/mnt/mmc/.q2":"/mnt/mmc/.toolbox";
+    const char *base=boot?"/mnt/mmc":"/mnt/mmc/.toolbox";
     char path[384];snprintf(path,sizeof(path),"%s/%s",base,folders[b->category]);
     if(mkdir(base,0755)&&errno!=EEXIST)return 0;
     if(mkdir(path,0755)&&errno!=EEXIST)return 0;
@@ -415,7 +415,7 @@ static int local_options(struct browser *b){
         const char *name=e->d_name,*ext=strrchr(name,'.');struct stat st;
         if(*name=='.'||!ext||strlen(name)>120||strpbrk(name,"/\\\r\n")||
            fstatat(fd,name,&st,AT_SYMLINK_NOFOLLOW)||!S_ISREG(st.st_mode)||st.st_size<1||
-           st.st_size>(boot?524288:8388608))continue;
+           st.st_size>(boot?524288:8388608)||(boot&&strlen(name)>=96))continue;
         if(boot?strcasecmp(ext,".gif"):b->category==2?strcasecmp(ext,".ttf"):
             strcasecmp(ext,".png")&&strcasecmp(ext,".jpg")&&strcasecmp(ext,".jpeg"))continue;
         strcpy(rows[n].name,name);strcpy(rows[n++].label,name);
@@ -441,7 +441,7 @@ static void save_local(struct browser *b){
     const char *name=b->items[b->index].name;
     char path[512];
     if(b->category==5){
-        snprintf(path,sizeof(path),"/mnt/mmc/.q2/bootanimations/%s",name);
+        snprintf(path,sizeof(path),"/mnt/mmc/bootanimations/%s",name);
         int ok=*name?(firmware_animation("--preview",path)&&firmware_animation("--select",path)):
             firmware_animation("--default",NULL);
         strcpy(b->message,ok?"Startup screen set":"Could not set startup screen");return;
@@ -456,7 +456,7 @@ static void save_local(struct browser *b){
         if(ok)ok=!rename(tmp,path);
         if(!ok)unlink(tmp);
     }
-    strcpy(b->message,ok?"Saved. Run Toolbox Apply.":"Could not save selection");
+    strcpy(b->message,ok?"Saved; firmware apply required.":"Could not save selection");
 }
 static void paint(struct browser *b,fb_t *fb,ttf_t *font,palette_t *pal) {
     if(b->view==PREVIEW) memcpy(fb->buf,b->picture,sizeof(fb->buf));

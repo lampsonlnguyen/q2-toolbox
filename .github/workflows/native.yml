@@ -35,6 +35,9 @@ jobs:
           Q2_SYSROOT="$PWD/build/sysroot" MINIZ_SRC="$PWD/build/miniz" Q2_POD_SRC="$PWD/build/q2-pod" CURL_INCLUDE=/usr/include/x86_64-linux-gnu sh tools/build-native.sh
           unzip -t dist/toolbox-native.zip
           unzip -l dist/toolbox-native.zip
+          unzip -Z1 dist/toolbox-native.zip | grep -Fx .toolbox-native/apply
+          unzip -Z1 dist/toolbox-native.zip | grep -Fx .toolbox-native/q2app
+          test "$(unzip -Z1 dist/toolbox-native.zip | grep -c /q2app$)" -eq 1
       - uses: actions/upload-artifact@v4
         with:
           name: toolbox-native-preview
