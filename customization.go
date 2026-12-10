@@ -41,7 +41,26 @@ func customRead(path string,limit int)([]byte,error){
 }
 func selected(root string,k customKind)(string,error){
  b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){return "",nil};if e!=nil{return "",e}
- n:=strings.TrimSuffix(string(b),"\n");if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
+ n:=strings.TrimRight(string(b),"\r\n");if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
+}
+// Import only the original Customizer's selected assets, never overwrite an existing
+// Toolbox selection or asset, and leave the source installation intact.
+func importLegacyCustom(root string) error {
+ if e:=initCustom(root);e!=nil{return e}
+ legacy:=filepath.Join(root,".customizer")
+ st,e:=os.Lstat(legacy);if os.IsNotExist(e){return nil};if e!=nil{return e};if !st.IsDir(){return errors.New("Invalid Customizer directory")}
+ for _,entry:=range []struct{k customKind; file string}{{customFont,"active_font.txt"},{customBG,"active_bg.txt"}}{
+  if _,e:=os.Lstat(selectionPath(root,entry.k));e==nil{continue}else if !os.IsNotExist(e){return e}
+  b,e:=customRead(filepath.Join(legacy,entry.file),256);if os.IsNotExist(e){continue};if e!=nil{return e}
+  n:=strings.TrimRight(string(b),"\r\n");if n==""{continue};if !customName(entry.k,n){return errors.New("Invalid legacy selection")}
+  dir:=filepath.Join(legacy,string(entry.k));st,e:=os.Lstat(dir);if e!=nil{return e};if !st.IsDir(){return errors.New("Invalid legacy asset directory")}
+  b,e=customRead(filepath.Join(dir,n),assetLimit);if e!=nil{return e}
+  if entry.k==customFont{e=fontData(b)}else{_,e=backgroundImage(b)};if e!=nil{return e}
+  dst:=filepath.Join(customDir(root,entry.k),n)
+  if existing,e:=customRead(dst,assetLimit);e==nil{if !bytes.Equal(existing,b){return errors.New("Customizer asset conflicts with Toolbox file")}}else if os.IsNotExist(e){if e=atomicFile(dst,b);e!=nil{return e}}else{return e}
+  if e=saveSelection(root,entry.k,n);e!=nil{return e}
+ }
+ return nil
 }
 func customItems(root string,k customKind)[]string{
  out:=[]string{""}; entries,e:=os.ReadDir(customDir(root,k));if e!=nil{return out}

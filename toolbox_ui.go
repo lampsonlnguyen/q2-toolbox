@@ -15,8 +15,8 @@ func(s *store) handleHome(e event,w *wheelMotion)bool{
 }
 func(s *store) backHome(){s.home=true;s.custom="";s.customPreview=nil;s.bootPending=false;s.pending=nil;if s.busy!=""&&s.cancel!=nil{s.cancel()}}
 func(s *store) openCustom(k customKind){
- s.custom=k;s.customIndex=0;s.customMessage="Centre: select; apply on next boot";if directApplyAvailable(s.root){s.customMessage="Centre: apply and restart Q2 Pod"}
- if e:=initCustom(s.root);e!=nil{s.customMessage=e.Error()};s.customItems=customItems(s.root,k)
+ s.custom=k;s.customIndex=0;s.customMessage="Centre: select; apply on next boot";if directApplyAvailable(s.root){s.customMessage="Centre: select; Back: apply"}
+ if e:=importLegacyCustom(s.root);e!=nil{s.customMessage=e.Error()};s.customItems=customItems(s.root,k)
  if n,e:=selected(s.root,k);e==nil{for i,v:=range s.customItems{if v==n{s.customIndex=i;break}}};s.loadCustomPreview()
 }
 func(s *store) loadCustomPreview(){
@@ -28,7 +28,7 @@ func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.cu
 func directApplyAvailable(root string)bool{
  b,e:=os.ReadFile("/tmp/q2-addon.caps");if e!=nil{return false};for _,word:=range strings.Fields(string(b)){if word=="toolboxapply"{helper:=filepath.Join(root,".toolbox-apply","q2-toolbox-apply");st,e:=os.Stat(helper);return e==nil&&st.Mode().IsRegular()}};return false
 }
-func(s *store) chooseCustom(){if s.customIndex<0||s.customIndex>=len(s.customItems){return};if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return};if directApplyAvailable(s.root){s.applyRequested=true;return};s.customMessage="Saved. Boot to Toolbox Apply, then restart."}
+func(s *store) chooseCustom(){if s.customIndex<0||s.customIndex>=len(s.customItems){return};if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return};if directApplyAvailable(s.root){s.customMessage="Saved. Back to apply changes.";return};s.customMessage="Saved. Boot to Toolbox Apply, then restart."}
 func(s *store) drawCustom(im *image.RGBA){
  title:="Fonts";if s.custom==customBG{title="Now Playing Backgrounds"};if s.custom==customCover{title="Default Album Art"};titleBar(im,title)
  active,_:=selected(s.root,s.custom);top:=barHeight()+12;start:=s.customIndex/5*5
@@ -38,6 +38,6 @@ func(s *store) drawCustom(im *image.RGBA){
 }
 func(s *store) handleCustom(e event,w *wheelMotion)bool{
  if e.kind=='w'{s.customMove(s.customIndex+w.eventSteps(e))}
- if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:s.backHome();case keyCentre:s.chooseCustom();case keyPrev:s.customMove(s.customIndex-1);case keyNext:s.customMove(s.customIndex+1);case keyPlay:s.openCustom(s.custom)}}
+ if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.customMessage=="Saved. Back to apply changes."&&directApplyAvailable(s.root){s.applyRequested=true}else{s.backHome()};case keyCentre:s.chooseCustom();case keyPrev:s.customMove(s.customIndex-1);case keyNext:s.customMove(s.customIndex+1);case keyPlay:s.openCustom(s.custom)}}
  if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&((s.custom!=customBG&&s.custom!=customCover)||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
 }

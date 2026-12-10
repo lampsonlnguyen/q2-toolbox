@@ -33,3 +33,17 @@ func TestLockScreenSection(t *testing.T){
  s.press(keyPlay);if s.lockscreenInfo()!="0 / 5 lock screen images"{t.Fatal(s.lockscreenInfo())}
  s.press(keyReturn);if !s.home||s.gallery!=nil{t.Fatal("return to Toolbox")}
 }
+
+func TestLegacyCustomizerImport(t *testing.T){
+ root:=t.TempDir();legacy:=filepath.Join(root,".customizer")
+ if e:=os.MkdirAll(filepath.Join(legacy,"backgrounds"),0755);e!=nil{t.Fatal(e)}
+ var b bytes.Buffer;if e:=png.Encode(&b,image.NewRGBA(image.Rect(0,0,20,10)));e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(legacy,"backgrounds","old.png"),b.Bytes(),0600);e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(legacy,"active_bg.txt"),[]byte("old.png\r\n"),0600);e!=nil{t.Fatal(e)}
+ if e:=importLegacyCustom(root);e!=nil{t.Fatal(e)}
+ if n,e:=selected(root,customBG);n!="old.png"||e!=nil{t.Fatal(n,e)}
+ if e:=saveSelection(root,customBG,"");e!=nil{t.Fatal(e)}
+ if e:=importLegacyCustom(root);e!=nil{t.Fatal(e)}
+ if n,e:=selected(root,customBG);n!=""||e!=nil{t.Fatal("Stock must not be overwritten",n,e)}
+ if _,e:=os.Stat(filepath.Join(legacy,"backgrounds","old.png"));e!=nil{t.Fatal(e)}
+}

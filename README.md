@@ -79,6 +79,8 @@ Toolbox exports full-resolution 375 × 320 PNGs. Selected wallpapers have a chec
 
 ## Fonts and Now Playing backgrounds
 
+When opening a customization menu, Toolbox imports the original Customizer’s saved font and background selections and their selected assets if no corresponding Toolbox selection exists. Existing Toolbox selections (including Stock) are preserved. The original `.customizer/` installation is left untouched. Conflicting files are reported rather than overwritten. On compatible firmware, Centre saves the selection and Back requests application; older firmware keeps the existing boot-helper route.
+
 Install the optional **Toolbox Apply** helper before using these system customization features.
 
 | Type | Place files here (SD card root) | Supported input |
