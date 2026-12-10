@@ -1,5 +1,9 @@
-name: Legacy Go reference build (manual)
+name: Card app build
 on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +19,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y python3-pil python3-fonttools fonts-noto-core fonts-noto-cjk zip unzip file
       - run: go test -race ./...
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
-      - run: sh tools/build-go.sh
+      - run: sh build.sh
       - run: unzip -t dist/toolbox.zip && unzip -t dist/toolbox-apply.zip && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
       - run: python3 tools/q2_elf.py --check dist/.toolbox/q2-toolbox dist/toolbox.zip
       - uses: actions/upload-artifact@v4
