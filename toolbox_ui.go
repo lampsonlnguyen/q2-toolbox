@@ -1,5 +1,5 @@
 package main
-import("image";"image/draw";"path/filepath")
+import("image";"image/draw";"path/filepath";"os";"strings")
 var toolboxSections=[]string{"Wallpapers","Lock Screen","Fonts","Now Playing Backgrounds","Boot Animations","Default Album Art"}
 const toolboxRow=38
 func(s *store) drawHome(im *image.RGBA){
@@ -15,7 +15,7 @@ func(s *store) handleHome(e event,w *wheelMotion)bool{
 }
 func(s *store) backHome(){s.home=true;s.custom="";s.customPreview=nil;s.bootPending=false;s.pending=nil;if s.busy!=""&&s.cancel!=nil{s.cancel()}}
 func(s *store) openCustom(k customKind){
- s.custom=k;s.customIndex=0;s.customMessage="Centre: select; apply on next boot"
+ s.custom=k;s.customIndex=0;s.customMessage="Centre: select; apply on next boot";if directApplyAvailable(s.root){s.customMessage="Centre: apply and restart Q2 Pod"}
  if e:=initCustom(s.root);e!=nil{s.customMessage=e.Error()};s.customItems=customItems(s.root,k)
  if n,e:=selected(s.root,k);e==nil{for i,v:=range s.customItems{if v==n{s.customIndex=i;break}}};s.loadCustomPreview()
 }
@@ -25,7 +25,10 @@ func(s *store) loadCustomPreview(){
  im,e:=backgroundImage(b);if e!=nil{s.customMessage=e.Error();return};if s.custom==customCover{s.customPreview=backgroundScale(im,98,98)}else{s.customPreview=backgroundScale(im,128,98)}
 }
 func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.customIndex{s.customIndex=i;s.loadCustomPreview()}}
-func(s *store) chooseCustom(){if s.customIndex<0||s.customIndex>=len(s.customItems){return};if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return};s.customMessage="Saved. Boot to Toolbox Apply, then restart."}
+func directApplyAvailable(root string)bool{
+ b,e:=os.ReadFile("/tmp/q2-addon.caps");if e!=nil{return false};for _,word:=range strings.Fields(string(b)){if word=="toolboxapply"{helper:=filepath.Join(root,".toolbox-apply","q2-toolbox-apply");st,e:=os.Stat(helper);return e==nil&&st.Mode().IsRegular()}};return false
+}
+func(s *store) chooseCustom(){if s.customIndex<0||s.customIndex>=len(s.customItems){return};if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return};if directApplyAvailable(s.root){s.applyRequested=true;return};s.customMessage="Saved. Boot to Toolbox Apply, then restart."}
 func(s *store) drawCustom(im *image.RGBA){
  title:="Fonts";if s.custom==customBG{title="Now Playing Backgrounds"};if s.custom==customCover{title="Default Album Art"};titleBar(im,title)
  active,_:=selected(s.root,s.custom);top:=barHeight()+12;start:=s.customIndex/5*5

@@ -22,6 +22,7 @@ func preview(im *image.RGBA,x,y int,b []byte){
 }
 type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage; boots []bootEntry; animation *gif.GIF }
 type store struct {
+ applyRequested bool
  home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
  bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
  bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
@@ -150,8 +151,9 @@ func (s *store) handle(e event,w *wheelMotion)bool{
  }}
  return false
 }
-func main(){
- if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=applyCustomizations("/mnt/mmc");e!=nil{log.Fatal(e)};return}
+func main(){os.Exit(runToolbox())}
+func runToolbox() (exitCode int){
+ if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=applyCustomizations("/mnt/mmc");e!=nil{log.Fatal(e)};return 0}
  ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())
  initLanguage(configFile)
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
@@ -166,14 +168,15 @@ func main(){
  bootTimer:=time.NewTicker(25*time.Millisecond);defer bootTimer.Stop()
  s.favorites=loadFavorites(s.dir);dirty:=true
  for {
-  if dirty{s.draw(im);if e:=scr.present(im);e!=nil{log.Print(e);return};dirty=false}
+  if dirty{s.draw(im);if e:=scr.present(im);e!=nil{log.Print(e);return 0};dirty=false}
   select{
-  case <-sig:if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return
-  case e:=<-in.errs:log.Print(e);if s.cancel!=nil{s.cancel()};return
+  case <-sig:if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return 0
+  case e:=<-in.errs:log.Print(e);if s.cancel!=nil{s.cancel()};return 0
   case e:=<-in.events:
    if e.kind=='k'||e.kind=='t'{w.reset()}
    if e.kind=='w'{w.lastSteps=0}
-   if s.handle(e,&w){return}
+   if s.handle(e,&w){return 0}
+   if s.applyRequested {if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return 82}
    if e.kind!='w'||w.lastSteps!=0{dirty=true}
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}

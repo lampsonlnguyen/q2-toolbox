@@ -16,11 +16,10 @@ cp tools/GUST-FONT-LICENSE.txt "$stage/NOTICE-heros.txt"
 cp tools/LIBERATION-LICENSE.txt "$stage/NOTICE-liberation.txt"
 cp /usr/share/doc/fonts-noto-core/copyright "$stage/NOTICE-noto-core.txt"
 cp /usr/share/doc/fonts-noto-cjk/copyright "$stage/NOTICE-noto-cjk.txt"
-(cd dist && rm -f toolbox.zip && zip -qr toolbox.zip .toolbox)
 
 helper=dist/.toolbox-apply
 mkdir -p "$helper"
 cp card/apply-q2app "$helper/q2app"
 cp card/q2-toolbox-apply "$helper/q2-toolbox-apply"
 chmod 755 "$helper/q2-toolbox-apply"
-(cd dist && rm -f toolbox-apply.zip && zip -qr toolbox-apply.zip .toolbox-apply)
+(cd dist && rm -f toolbox.zip toolbox-apply.zip && zip -qr toolbox.zip .toolbox .toolbox-apply && zip -qr toolbox-apply.zip .toolbox-apply)

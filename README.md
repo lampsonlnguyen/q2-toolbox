@@ -21,6 +21,8 @@ Toolbox uses the firmware's theme, accent, light mode, rounded corners and click
 
 ## Installation
 
+On firmware advertising `toolboxapply`, selecting a font, background or default cover (including Stock) saves it and requests the existing firmware takeover lifecycle automatically. The main ZIP includes the hidden companion; the separate helper ZIP remains for older installations. Boot persistence is still opt-in through Power → Boot to → Toolbox Apply.
+
 1. Download [toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.4.0-beta.1/toolbox.zip).
 2. Extract it to the root of your microSD card, preserving the hidden `.toolbox/` directory.
 3. For default album art, system fonts and Now Playing backgrounds, also download and extract [toolbox-apply.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.4.0-beta.1/toolbox-apply.zip). The helper is optional for wallpapers, lock screens and GIF downloads.
