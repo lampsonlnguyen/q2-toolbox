@@ -105,7 +105,7 @@ func(s *store) drawHome(im *image.RGBA){
   }}
  }
  sans14.text(im,viewW/2,barHeight()+246,340,30,alignCentre,msg,ui.quiet)
- if s.menuExitPrompt{prompt(im,"Apply pending changes?","Apply",s.confirmRow)}
+ if s.menuExitPrompt{promptChoices(im,"Apply pending changes?","Keep pending","Apply",s.confirmRow)}
 }
 func(s *store) openSection(){
  rows:=s.menuRows();if s.homeIndex<0||s.homeIndex>=len(rows){return}
@@ -170,9 +170,10 @@ func directApplyAvailable(root string)bool{
 }
 func(s *store) chooseCustom(){
  if s.customIndex<0||s.customIndex>=len(s.customItems){return}
- if !customApplicable(s.custom){s.customMessage="Activation not implemented yet";return}
  if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return}
+ if !customApplicable(s.custom){s.customMessage="Prepared; activation pending";return}
  s.customDirty=true;s.homeMessage="";s.customMessage="Saved. Apply in Settings."
+ if e:=markCustomPending(s.root);e!=nil{s.customMessage="Saved; pending marker failed: "+e.Error()}
 }
 func(s *store) drawCustom(im *image.RGBA){
  titleBar(im,tr(customTitle(s.custom)))

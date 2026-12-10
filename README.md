@@ -45,7 +45,7 @@ Toolbox
 └── Settings → Auto-Apply / Apply Changes / Restart / Reset / Storage
 ```
 
-Apply Changes appears only when changes are pending in the current session. Unimplemented activation paths are explicitly marked; preview and preparation do not imply activation. Existing font and background directories are shared by their related selectors, retaining category-local precedence for older selections. The legacy import runs once per successful migration, with Play/Pause to rescan. Full persistent pending-state tracking and expanded activation are later milestones.
+Apply Changes appears only when changes are pending. Unimplemented activation paths are explicitly marked; preview and preparation do not imply activation. Existing font and background directories are shared by their related selectors, retaining category-local precedence for older selections. The legacy import runs once per successful migration, with Play/Pause to rescan. The pending marker survives app restarts and clears only after the helper succeeds. Full applied-state tracking, transactional recovery and expanded activation are later milestones.
 
 ### Controls
 

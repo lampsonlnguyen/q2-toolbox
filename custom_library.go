@@ -56,3 +56,8 @@ func migrateLegacyCustom(root string,force bool)error{
  if e:=importLegacyCustom(root);e!=nil{return e}
  return atomicFile(marker,[]byte("1\n"))
 }
+
+func customPendingPath(root string)string{return filepath.Join(customBase(root),"custom-pending")}
+func customPending(root string)bool{b,e:=customRead(customPendingPath(root),16);return e==nil&&string(b)=="1\n"}
+func markCustomPending(root string)error{return atomicFile(customPendingPath(root),[]byte("1\n"))}
+func clearCustomPending(root string)error{e:=os.Remove(customPendingPath(root));if os.IsNotExist(e){return nil};return e}

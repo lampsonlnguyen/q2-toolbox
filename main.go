@@ -157,7 +157,7 @@ func (s *store) handle(e event,w *wheelMotion)bool{
 }
 func main(){os.Exit(runToolbox())}
 func runToolbox() (exitCode int){
- if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=errors.Join(applyStartup(),applyCustomizations("/mnt/mmc"));e!=nil{log.Fatal(e)};return 0}
+ if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=errors.Join(applyStartup(),applyCustomizations("/mnt/mmc"));e!=nil{log.Fatal(e)};if e:=clearCustomPending("/mnt/mmc");e!=nil{log.Fatal(e)};return 0}
  // A failed handoff must not carry a GIF into a later Save & Return.
  if os.Getenv("Q2_CARD")==""{_ = os.Remove(bootRequest)}
  ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())
@@ -166,7 +166,7 @@ func runToolbox() (exitCode int){
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
  in,e:=listenInput("/tmp/q2-toolbox.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
- s:=&store{home:true,root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
+ s:=&store{home:true,customDirty:customPending(root),root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
  sig:=make(chan os.Signal,1);signal.Notify(sig,syscall.SIGTERM,syscall.SIGINT);defer signal.Stop(sig)
  w:=wheelMotion{units:wheelUnits(configFile)}
  im:=image.NewRGBA(image.Rect(0,0,375,320))
