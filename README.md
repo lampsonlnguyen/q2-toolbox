@@ -1,5 +1,7 @@
 # Q2 Toolbox
 
+> **Native C migration on `main`.** The default CI package now builds C executables (`native/browser.c`, `native/store_worker.c`, `native/apply.c`) in the existing `.toolbox` location with the hidden `.toolbox-apply` companion. The latest Go feature implementation is preserved in `reference/go-toolbox`. The feature list below describes the last Go beta, not a claim that the new C build has achieved parity. Native asset selection/migration and preparation are in progress; expanded activation, GIF downloads/previews and wallpaper management still require porting. No new release is published from the C build until parity and validation.
+
 A centralized customization card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). Browse downloadable artwork, manage lock screen images, switch system fonts and Now Playing backgrounds, and download startup animations from one application.
 
 **Current beta: [v0.4.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.4.0-beta.1)** — automated tests, MIPS build and package checks passed. Physical-device validation of the integrated beta is still required.

@@ -31,7 +31,7 @@
 #define THEME_FILE_DATA "/mnt/data/q2pod-theme"
 #define FONT_PATH "/release/assets/default/raw/fonts/default.ttf"
 #define PACKS "/mnt/mmc/lockscreenimage/packs"
-#define INPUT "/tmp/q2-toolbox-native.input.sock"
+#define INPUT "/tmp/q2-toolbox.input.sock"
 /* --- Theme color palette (reads Q2Pod/theme.txt automatically) --- */
 typedef struct {
     uint32_t bg, card, card_sel, divider, text, muted, accent, sel_text;
@@ -313,6 +313,7 @@ struct browser {
     int refreshing;
     int category;
     int root;
+    int dirty,apply_requested;
 };
 static int compare(const void *a, const void *b) {
     return strcasecmp(((const struct item *)a)->name, ((const struct item *)b)->name);
@@ -393,15 +394,21 @@ static int load_picture(struct browser *b) {
     }
     fclose(f);return ok;
 }
-static const char *sections[]={"Installed Wallpapers","Download Wallpapers","Fonts","Now Playing Backgrounds","Default Album Art","Saved Boot Animations"};
-static const char *folders[]={NULL,NULL,"fonts","backgrounds","covers","bootanimations"};
+static const char *sections[]={"Installed Wallpapers","Download Wallpapers","Fonts","Now Playing Backgrounds","Default Album Art","Saved Boot Animations","CJK Fonts","Static Boot Logo","List Background","Languages","Icon Packs","Charging Animation","Save & Return"};
+static const char *folders[]={NULL,NULL,"fonts","backgrounds","covers","bootanimations","cjk-fonts","boot-logos","backdrops","lang","icons","charging",NULL};
+#define SECTION_COUNT (sizeof sections/sizeof *sections)
+#define APPLY_HELPER "/mnt/mmc/.toolbox-apply/q2-toolbox-apply"
+static int helper_call(const char *mode,const char *kind,const char *name){pid_t pid=fork();if(pid<0)return 0;if(!pid){execl(APPLY_HELPER,APPLY_HELPER,mode,kind,name,(char*)0);_exit(127);}int status;while(waitpid(pid,&status,0)<0)if(errno!=EINTR)return 0;return WIFEXITED(status)&&WEXITSTATUS(status)==0;}
+static int direct_apply(void){FILE *f=fopen("/tmp/q2-addon.caps","r");if(!f)return 0;char word[128];int ok=0;while(fscanf(f,"%127s",word)==1)if(!strcmp(word,"toolboxapply")){ok=1;break;}fclose(f);return ok&&!access(APPLY_HELPER,X_OK);}
+static int finish_custom(struct browser *b){if(direct_apply()){b->apply_requested=1;return 0;}strcpy(b->message,"Boot to Toolbox Apply, then restart");b->dirty=0;return 1;}
 static void home(struct browser *b){
-    struct item *rows=calloc(6,sizeof(*rows));if(!rows)return;
-    for(int i=0;i<6;i++)strcpy(rows[i].label,sections[i]);
-    free(b->items);b->items=rows;b->count=6;b->index=b->category;b->view=HOME;b->message[0]=0;
+    struct item *rows=calloc(SECTION_COUNT,sizeof(*rows));if(!rows)return;
+    for(size_t i=0;i<SECTION_COUNT;i++)strcpy(rows[i].label,sections[i]);
+    free(b->items);b->items=rows;b->count=SECTION_COUNT;b->index=b->category;b->view=HOME;strcpy(b->message,b->dirty?"Changes saved; choose Save & Return":"");
 }
 static int local_options(struct browser *b){
-    int boot=b->category==5;
+    int boot=b->category==5,pack=b->category==10||b->category==11;
+    if(!boot&&(b->category==2||b->category==3))helper_call("--import",NULL,NULL);
     const char *base=boot?"/mnt/mmc":"/mnt/mmc/.toolbox";
     char path[384];snprintf(path,sizeof(path),"%s/%s",base,folders[b->category]);
     if(mkdir(base,0755)&&errno!=EEXIST)return 0;
@@ -413,11 +420,10 @@ static int local_options(struct browser *b){
     struct dirent *e;
     while(n<129 && (e=readdir(d))){
         const char *name=e->d_name,*ext=strrchr(name,'.');struct stat st;
-        if(*name=='.'||!ext||strlen(name)>120||strpbrk(name,"/\\\r\n")||
-           fstatat(fd,name,&st,AT_SYMLINK_NOFOLLOW)||!S_ISREG(st.st_mode)||st.st_size<1||
-           st.st_size>(boot?524288:8388608)||(boot&&strlen(name)>=96))continue;
-        if(boot?strcasecmp(ext,".gif"):b->category==2?strcasecmp(ext,".ttf"):
-            strcasecmp(ext,".png")&&strcasecmp(ext,".jpg")&&strcasecmp(ext,".jpeg"))continue;
+        if(*name=='.'||strlen(name)>120||strpbrk(name,"/\\\r\n")||strstr(name,"..")||fstatat(fd,name,&st,AT_SYMLINK_NOFOLLOW))continue;
+        if(pack){if(!S_ISDIR(st.st_mode))continue;}
+        else {if(!ext||!S_ISREG(st.st_mode)||st.st_size<1||st.st_size>(boot?524288:8388608)||(boot&&strlen(name)>=96))continue;
+         if(boot?strcasecmp(ext,".gif"):(b->category==2||b->category==6)?strcasecmp(ext,".ttf"):b->category==9?strcasecmp(ext,".tsv"):strcasecmp(ext,".png")&&strcasecmp(ext,".jpg")&&strcasecmp(ext,".jpeg"))continue;}
         strcpy(rows[n].name,name);strcpy(rows[n++].label,name);
     }
     closedir(d);qsort(rows+1,n-1,sizeof(*rows),compare);
@@ -446,23 +452,15 @@ static void save_local(struct browser *b){
             firmware_animation("--default",NULL);
         strcpy(b->message,ok?"Startup screen set":"Could not set startup screen");return;
     }
-    char tmp[]="/mnt/mmc/.toolbox/.native-selection-XXXXXX";
-    int fd=mkstemp(tmp);int ok=0;
-    if(fd>=0){
-        size_t n=strlen(name);
-        ok=write(fd,name,n)==(ssize_t)n && write(fd,"\n",1)==1 && !fsync(fd);
-        if(close(fd))ok=0;
-        snprintf(path,sizeof(path),"/mnt/mmc/.toolbox/active_%s.txt",folders[b->category]);
-        if(ok)ok=!rename(tmp,path);
-        if(!ok)unlink(tmp);
-    }
-    strcpy(b->message,ok?"Saved; firmware apply required.":"Could not save selection");
+    int ok=helper_call("--select",folders[b->category],name);
+    if(ok)b->dirty=1;
+    strcpy(b->message,!ok?"Invalid asset or save failed":b->category>=6?"Prepared; activation pending":"Saved. Back to menu.");
 }
 static void paint(struct browser *b,fb_t *fb,ttf_t *font,palette_t *pal) {
     if(b->view==PREVIEW) memcpy(fb->buf,b->picture,sizeof(fb->buf));
     else {
         fill_rect(fb,0,0,375,320,pal->bg);
-        draw_ttf_text(fb,font,32,8,23,b->view==HOME?"Toolbox Native":b->view==LOCAL?sections[b->category]:b->view==COLLECTIONS?"My Wallpapers":b->view==ONLINE?"Download Wallpapers":"Collection",pal->text,351);
+        draw_ttf_text(fb,font,32,8,23,b->view==HOME?"Toolbox":b->view==LOCAL?sections[b->category]:b->view==COLLECTIONS?"My Wallpapers":b->view==ONLINE?"Download Wallpapers":"Collection",pal->text,351);
         size_t top=b->index/6*6;
         for(size_t i=top;i<b->count && i<top+6;i++){
             int y=44+(int)(i-top)*38;
@@ -478,7 +476,7 @@ static void move(struct browser *b,int delta) {
     long i=(long)b->index+delta;
     b->index=i<0?0:(size_t)i>=b->count?b->count-1:(size_t)i;
 }
-#define APP "/mnt/mmc/.toolbox-native"
+#define APP "/mnt/mmc/.toolbox"
 static int online(struct browser *b){
     FILE *f=fopen(APP "/catalog.txt","r");
     if(!f)f=fopen(APP "/bundled.txt","r");
@@ -505,12 +503,13 @@ static void work(struct browser *b,int refresh){
 }
 static int press(struct browser *b,int key) {
     if(b->view==HOME){
-        if(key==170)return 0;
+        if(key==170)return b->dirty?finish_custom(b):0;
         if(key==222||key==223)move(b,key==222?-1:1);
         if(key==218){
             b->category=b->index;
             if(b->category==0){if(!load_items(b,COLLECTIONS))strcpy(b->message,"No installed collections");}
             else if(b->category==1){if(!online(b))strcpy(b->message,"Catalog unavailable");}
+            else if(b->category==12)return finish_custom(b);
             else if(!local_options(b))strcpy(b->message,"Could not read folder");
         }
         return 1;
@@ -609,7 +608,7 @@ static int run(struct browser *b) {
             if(b->view==PREVIEW)b->view=IMAGES;
             else if(y>=44 && y<272){
                 size_t i=b->index/6*6+(size_t)(y-44)/38;
-                if(i<b->count){if(i==b->index)press(b,218);else b->index=i;}
+                if(i<b->count){if(i==b->index){if(!press(b,218))break;}else b->index=i;}
             }
         }
     }
@@ -617,7 +616,7 @@ static int run(struct browser *b) {
     unlink(INPUT);
 done:
     if(fd>=0)close(fd);
-    fb_close(&fb);ttf_free(&font);return result;
+    fb_close(&fb);ttf_free(&font);return b->apply_requested?82:result;
 }
 int main(int argc,char **argv){
     const int list=argc>=2 && !strcmp(argv[1],"--list");

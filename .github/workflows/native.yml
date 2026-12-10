@@ -1,7 +1,7 @@
-name: Native C browser preview
+name: Native C Toolbox build
 on:
   push:
-    branches: [c-port]
+    branches: [main, c-port]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,12 +33,12 @@ jobs:
       - name: Cross-compile and package
         run: |
           Q2_SYSROOT="$PWD/build/sysroot" MINIZ_SRC="$PWD/build/miniz" Q2_POD_SRC="$PWD/build/q2-pod" CURL_INCLUDE=/usr/include/x86_64-linux-gnu sh tools/build-native.sh
-          unzip -t dist/toolbox-native.zip
-          unzip -l dist/toolbox-native.zip
-          unzip -Z1 dist/toolbox-native.zip | grep -Fx .toolbox-native/apply
-          unzip -Z1 dist/toolbox-native.zip | grep -Fx .toolbox-native/q2app
-          test "$(unzip -Z1 dist/toolbox-native.zip | grep -c /q2app$)" -eq 1
+          unzip -t dist/toolbox.zip
+          unzip -l dist/toolbox.zip
+          unzip -Z1 dist/toolbox.zip | grep -Fx .toolbox-apply/q2-toolbox-apply
+          unzip -Z1 dist/toolbox.zip | grep -Fx .toolbox/q2app
+          test "$(unzip -Z1 dist/toolbox.zip | grep -c /q2app$)" -eq 2
       - uses: actions/upload-artifact@v4
         with:
-          name: toolbox-native-preview
-          path: dist/toolbox-native.zip
+          name: toolbox-native-card
+          path: dist/toolbox.zip

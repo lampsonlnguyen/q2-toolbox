@@ -160,7 +160,7 @@ static int apply(const char *kind) {
     unsigned char *name=read_file(path,256,&n), *data=NULL,*pixels=NULL;
     int result=-1;
     if (!name && errno!=ENOENT) goto done;
-    if (n && name[n-1]=='\n') name[--n]=0;
+    while (n && (name[n-1]=='\n'||name[n-1]=='\r')) name[--n]=0;
     if (n) {
         if (strlen((char*)name)!=n || n>120 || name[0]=='.' || strpbrk((char*)name,"/\\\r\n")) goto done;
         const char *ext=strrchr((char*)name,'.');
@@ -188,7 +188,11 @@ done:
     for (int i=0;i<count;i++) free(a[i].data);
     free(name);free(data);stbi_image_free(pixels);return result;
 }
-int main(void) {
+#include "custom_extra.h"
+int main(int argc,char **argv) {
+    if(argc==2&&!strcmp(argv[1],"--import"))return !import_legacy();
+    if(argc==4&&!strcmp(argv[1],"--select"))return !select_asset(argv[2],argv[3]);
+    if(argc!=1)return 2;
     struct stat st;
     if ((mkdir(STAGE,0700) && errno!=EEXIST) || lstat(STAGE,&st) ||
         !S_ISDIR(st.st_mode) || st.st_uid!=geteuid() || chmod(STAGE,0700)) return 1;

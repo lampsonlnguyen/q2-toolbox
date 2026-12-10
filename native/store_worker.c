@@ -14,7 +14,7 @@ extern unsigned char *SHA256(const unsigned char *,size_t,unsigned char *);
 #ifndef CARD_ROOT
 #define CARD_ROOT "/mnt/mmc"
 #endif
-#define CACHE CARD_ROOT "/.toolbox-native/catalog.txt"
+#define CACHE CARD_ROOT "/.toolbox/catalog.txt"
 #define PACKDIR CARD_ROOT "/lockscreenimage/packs"
 struct buffer { unsigned char *data;size_t size,limit; };
 static volatile sig_atomic_t cancelled;
@@ -42,7 +42,7 @@ static int fetch(const char *url,struct buffer *b){
     if(strlen(url)>=sizeof(current))goto done;
     strcpy(current,url);
     if(curl_easy_setopt(c,CURLOPT_NOPROGRESS,0L)||curl_easy_setopt(c,CURLOPT_XFERINFOFUNCTION,progress)||
-       curl_easy_setopt(c,CURLOPT_CAINFO,CARD_ROOT "/.toolbox-native/cacert.pem")||
+       curl_easy_setopt(c,CURLOPT_CAINFO,CARD_ROOT "/.toolbox/cacert.pem")||
        curl_easy_setopt(c,CURLOPT_USERAGENT,"q2-toolbox")||
        curl_easy_setopt(c,CURLOPT_TIMEOUT,180L)||curl_easy_setopt(c,CURLOPT_CONNECTTIMEOUT,15L)||
        curl_easy_setopt(c,CURLOPT_WRITEFUNCTION,receive)||curl_easy_setopt(c,CURLOPT_WRITEDATA,b))goto done;
@@ -141,7 +141,7 @@ int main(int argc,char **argv){
     signal(SIGTERM,cancel);signal(SIGINT,cancel);
     if(argc==2 && !strcmp(argv[1],"refresh"))return !refresh();
     if(argc!=3||strcmp(argv[1],"install"))return 2;
-    FILE *f=fopen(CACHE,"r");if(!f)f=fopen(CARD_ROOT "/.toolbox-native/bundled.txt","r");
+    FILE *f=fopen(CACHE,"r");if(!f)f=fopen(CARD_ROOT "/.toolbox/bundled.txt","r");
     if(!f)return 1;
     struct pack packs[64];int n=catalog_read(f,packs);fclose(f);
     for(int i=0;i<n;i++)if(!strcmp(packs[i].id,argv[2]))return !install(&packs[i]);
