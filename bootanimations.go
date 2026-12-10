@@ -23,7 +23,7 @@ func bootCatalog(data []byte)([]bootEntry,error){
  for _,line:=range strings.Split(string(data),"\n"){
  line=strings.TrimSpace(line);if line==""||strings.HasPrefix(line,"#"){continue}
  f:=strings.Split(line,"\t")
- if len(f)!=3||!token(f[0])||!strings.HasSuffix(f[0],".gif")||len(f[1])>80||f[1]==""||!digestRE.MatchString(f[2])||len(out)>=64{return nil,fmt.Errorf("invalid GIF catalog")}
+ if len(f)!=3||!token(f[0])||len(f[0])>=96||!strings.HasSuffix(f[0],".gif")||len(f[1])>80||f[1]==""||!digestRE.MatchString(f[2])||len(out)>=64{return nil,fmt.Errorf("invalid GIF catalog")}
  for _,p:=range out{if strings.EqualFold(p.file,f[0]){return nil,fmt.Errorf("duplicate GIF")}}
  out=append(out,bootEntry{f[0],f[1],f[2]})
  };return out,nil
@@ -38,7 +38,7 @@ func bootValidate(b []byte)error{
  switch b[i]{
  case 0x3b:if frames==0||i!=len(b)-1{return fmt.Errorf("GIF trailer")};return nil
  case 0x21:if i+2>=len(b){return fmt.Errorf("GIF extension")};if b[i+1]==0xf9{if i+7>=len(b)||b[i+2]!=4{return fmt.Errorf("GIF delay")};delay=int(b[i+4])+256*int(b[i+5]);if delay<2{delay=10}};i+=2
- case 0x2c:if i+10>=len(b){return fmt.Errorf("GIF frame")};x:=int(b[i+1])+256*int(b[i+2]);y:=int(b[i+3])+256*int(b[i+4]);w:=int(b[i+5])+256*int(b[i+6]);h:=int(b[i+7])+256*int(b[i+8]);if w<1||h<1||x+w>375||y+h>320||delay<7{return fmt.Errorf("GIF frame bounds or speed")};frames++;total+=delay;delay=10;if frames>42||total>300{return fmt.Errorf("GIF duration")};flags:=b[i+9];i+=10;if flags&128!=0{i+=3<<(int(flags&7)+1)};i++
+ case 0x2c:if i+10>=len(b){return fmt.Errorf("GIF frame")};x:=int(b[i+1])+256*int(b[i+2]);y:=int(b[i+3])+256*int(b[i+4]);w:=int(b[i+5])+256*int(b[i+6]);h:=int(b[i+7])+256*int(b[i+8]);if w<1||h<1||x+w>375||y+h>320||delay<6{return fmt.Errorf("GIF frame bounds or speed")};frames++;total+=delay;delay=10;if frames>46||total>300{return fmt.Errorf("GIF duration")};flags:=b[i+9];i+=10;if flags&128!=0{i+=3<<(int(flags&7)+1)};i++
  default:return fmt.Errorf("GIF block")
  }
  for {if i>=len(b){return fmt.Errorf("GIF truncated")};n:=int(b[i]);i++;if n==0{break};i+=n}
@@ -50,8 +50,9 @@ func(s *store) getBoot(){
  if s.c==nil||s.results==nil||s.bootIndex<0||s.bootIndex>=len(s.bootEntries)||s.busy!=""{return}
  p:=s.bootEntries[s.bootIndex];s.bootMessage="Loading preview..."
  s.start("BOOTGET",func(ctx context.Context)result{
-  d:=filepath.Join(s.root,".q2","bootanimations")
+  d:=filepath.Join(s.root,"bootanimations")
   data,e:=regularBytes(filepath.Join(d,p.file),bootMax)
+  if e!=nil{data,e=regularBytes(filepath.Join(s.root,".q2","bootanimations",p.file),bootMax)}
   cached:=e==nil&&fmt.Sprintf("%x",sha256.Sum256(data))==p.digest
   if !cached{var b bytes.Buffer;_,e=fetch(ctx,s.c,bootBase+p.file,&b,bootMax,nil);data=b.Bytes()}
   if e==nil&&fmt.Sprintf("%x",sha256.Sum256(data))!=p.digest{e=fmt.Errorf("checksum mismatch")}
@@ -59,7 +60,7 @@ func(s *store) getBoot(){
   var g *gif.GIF
   if e==nil{g,e=gif.DecodeAll(bytes.NewReader(data))}
   if e==nil{e=ctx.Err()}
-  if e==nil&&!cached{e=safeDir(filepath.Join(s.root,".q2"));if e==nil{e=safeDir(d)};if e==nil{e=saveBootDecoded(d,p.file,data,g)}}
+  if e==nil{e=safeDir(d);if e==nil{e=saveBootDecoded(d,p.file,data,g)}}
   if e==nil{e=ctx.Err()}
   return result{err:e,animation:g}
  })
@@ -91,7 +92,7 @@ func(s *store) drawBoot(im *image.RGBA){
   if i==s.bootIndex{chosenRow(im,y,rowHeight);ink=ui.pickInk}
   preview(im,28,y+8,s.previews[bootKey(p)])
   nameFace().text(im,138,y+10,174,28,alignLeft,p.title,ink)
-  state:="Download";if _,e:=os.Stat(filepath.Join(s.root,".q2","bootanimations",p.file));e==nil{state="Saved"}
+  state:="Download";if _,e:=os.Stat(filepath.Join(s.root,"bootanimations",p.file));e==nil{state="Saved"}
   sans14.text(im,138,y+42,174,28,alignLeft,state,ink)
  }
  msg:=s.bootMessage;if s.busy=="BOOTCAT"{msg="Checking GitHub..."};if s.busy=="BOOTGET"{msg="Loading GIF..."}
@@ -103,7 +104,7 @@ func(s *store) handleBoot(e event,w *wheelMotion)bool{if s.bootAnimation!=nil{
   if apply||close{
    s.bootAnimation=nil;s.bootCanvas=nil;s.bootRestore=nil
    if apply && s.bootIndex>=0 && s.bootIndex<len(s.bootEntries){
-    path:=filepath.Join(s.root,".q2","bootanimations",s.bootEntries[s.bootIndex].file)
+    path:=filepath.Join(s.root,"bootanimations",s.bootEntries[s.bootIndex].file)
     s.bootMessage="Setting startup animation..."
     s.start("BOOTAPPLY",func(ctx context.Context) result {return result{err:activateBoot(ctx,path)}})
    }
@@ -154,7 +155,7 @@ func saveBootDecoded(dir,name string,data []byte,animation *gif.GIF) error {
 
 func activateBoot(ctx context.Context, path string) error {
  const helper="/usr/bin/q2animprep"
- if _,err:=os.Stat(helper);os.IsNotExist(err){return fmt.Errorf("Firmware lacks startup GIF support")}
+ if _,err:=os.Stat(helper);os.IsNotExist(err){return fmt.Errorf("Saved. Select in Settings > Display > Appearance > Startup Screen")}
  for _,mode:=range []string{"--preview","--select"}{
   if err:=exec.CommandContext(ctx,helper,mode,path).Run();err!=nil{return fmt.Errorf("Could not set startup animation")}
  }

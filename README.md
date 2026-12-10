@@ -88,17 +88,19 @@ Folders are created when opening the customization menu. Use Play/Pause to resca
 
 ### Change the system font
 
-Open Fonts, select a font with Centre, exit Toolbox and open **Library → Apps → Toolbox Apply**. The firmware restarts with the saved selection. Select Stock to restore the original font, then run the helper again. Font validation checks the TrueType header and required tables; it is not a guarantee of complete glyph coverage or font safety.
+Open Fonts, select a font with Centre, exit Toolbox, choose **System settings → Power → Boot to → Toolbox Apply**, and restart. The firmware restarts with the saved selection. Select Stock to restore the original font, then run the helper again. Font validation checks the TrueType header and required tables; it is not a guarantee of complete glyph coverage or font safety.
 
 TrueType files must be no larger than 8 MiB. OpenType/CFF and font collections are not supported. The selected filename is stored in `.toolbox/active_fonts.txt`; the helper stages the font in `/tmp/q2-toolbox-custom/font.ttf` and bind-mounts it over `/release/assets/default/raw/fonts/default.ttf`. This does not replace independent card apps' baked fonts. The mount is temporary and must be reapplied after reboot.
 
 ### Change the Now Playing background
 
-Open Now Playing Backgrounds, browse local images using the live preview and choose one with Centre. Run Toolbox Apply to activate it. Backgrounds are center-cropped and converted to 375 × 288 PNGs. This customization is intended for **Minimal and Modern** themes only. Select Stock and run Toolbox Apply again to restore the original background.
+Open Now Playing Backgrounds, browse local images using the live preview and choose one with Centre. Choose Toolbox Apply in Power → Boot to and restart to activate it. Backgrounds are center-cropped and converted to 375 × 288 PNGs. This customization is intended for **Minimal and Modern** themes only. Select Stock and run Toolbox Apply again to restore the original background.
 
 ### Apply at every boot
 
 In Q2 Pod, choose **System settings → Power → Boot to → Toolbox Apply**. The helper applies saved customizations before the firmware UI starts and exits back to Q2 Pod. Hold Play/Pause while powering on to bypass the selected boot app for that session; choose Q2 Pod in Boot to to disable automatic application.
+
+The helper is hidden from Library → Apps but remains available in Power → Boot to. On firmware without q2animprep, select a downloaded GIF in System settings → Display → Appearance → Startup Screen. Existing GIFs in the old hidden directory are reused when selected from the catalog.
 
 The helper uses temporary bind mounts rather than rewriting firmware files. It patches only root background properties of the live Now Playing layout, preserving child widgets and translations. It does not write the boot-target setting. The separate helper is necessary because takeover mode disables Wi-Fi, while the ordinary Toolbox app needs Wi-Fi for content downloads.
 
@@ -106,7 +108,7 @@ The helper uses temporary bind mounts rather than rewriting firmware files. It p
 
 Open **Toolbox → Boot Animations**, highlight a GIF and press Centre to download it and start a looping preview. Press Centre or tap the bottom bar to use it at startup. Back or a tap above the bar closes the preview. Activation requires firmware with the q2animprep startup picker, such as the boot-animation build from lampsonlnguyen/q2-pod. A matching JPEG preview is generated for the firmware picker.
 
-The content library validates 375 × 320 GIFs with a maximum 512 KiB file size, 3-second duration and approximately 15 FPS. GIF data is verified against the catalog digest before installation. Downloads are saved to `.q2/bootanimations/`.
+The content library validates 375 × 320 GIFs with a maximum 512 KiB file size, 3-second duration and approximately 15 FPS. GIF data is verified against the catalog digest before installation. Downloads are saved to `bootanimations/`.
 
 ## Storage layout
 
@@ -131,10 +133,9 @@ SD card/
 │   └── packs/
 │       ├── .favorites.tsv
 │       └── <id>-<version>/
-└── .q2/
-    └── bootanimations/
-        ├── *.gif
-        └── *.jpg
+└── bootanimations/
+    ├── *.gif
+    └── *.jpg
 ```
 
 To uninstall safely, restore Stock for fonts, backgrounds and default album art, run Toolbox Apply, and set Boot to back to Q2 Pod before removing the app/helper directories. Shared artwork, favourites, exported lock screens and downloaded animations remain independent of Toolbox.
