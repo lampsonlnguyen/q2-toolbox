@@ -4,7 +4,7 @@ A centralized customization card app for the Shanling Q2 running [Q2 Pod](https:
 
 **Current beta: [v0.4.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.4.0-beta.1)** — automated tests, MIPS build and package checks passed. Physical-device validation of the integrated beta is still required.
 
-See the [development roadmap](ROADMAP.md) for planned features and validation priorities.
+See the [development roadmap](ROADMAP.md) for the Go-only consolidation plan, grouped menu design, Customizer v2 feature parity, and release gates. Firmware changes are deferred until app-side implementation is complete. The menu below describes the current/previous beta rather than the planned grouped menu.
 
 ## Features
 
@@ -105,7 +105,7 @@ Open Now Playing Backgrounds, browse local images using the live preview and cho
 
 In Q2 Pod, choose **System settings → Power → Boot to → Toolbox Apply**. The helper applies saved customizations before the firmware UI starts and exits back to Q2 Pod. Hold Play/Pause while powering on to bypass the selected boot app for that session; choose Q2 Pod in Boot to to disable automatic application.
 
-The helper is hidden from Library → Apps but remains available in Power → Boot to. On firmware without q2animprep, select a downloaded GIF in System settings → Display → Appearance → Startup Screen. Existing GIFs in the old hidden directory are reused when selected from the catalog.
+The helper is hidden from Library → Apps but remains available in Power → Boot to. On firmware without q2animprep, select a downloaded GIF in System settings → Display → Appearance → Startup Screen. Toolbox uses only the root `bootanimations/` folder; the old hidden GIF directory is ignored.
 
 The helper uses temporary bind mounts rather than rewriting firmware files. It patches only root background properties of the live Now Playing layout, preserving child widgets and translations. It does not write the boot-target setting. The separate helper is necessary because takeover mode disables Wi-Fi, while the ordinary Toolbox app needs Wi-Fi for content downloads.
 

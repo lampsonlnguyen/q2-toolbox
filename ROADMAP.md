@@ -1,72 +1,138 @@
-# Q2 Toolbox development roadmap
+# Q2 Toolbox — Go consolidation and Customizer parity roadmap
 
-Target: Shanling Q2, Q2 Pod 2.0.0+ and Q2Emulator. Adapt the Customizer v2 handoff to the existing Go Toolbox architecture. All unchecked items are proposed or awaiting validation; no release dates are committed.
+Target: Shanling Q2, Q2 Pod 2.0.0+ and Q2Emulator. This supersedes the earlier firmware-first and C-port plans. No release dates are committed.
 
-## One-app integration
+## Non-negotiable requirements
 
-The user installs one `toolbox.zip` and opens **Toolbox**. Selecting or restoring a customization there should complete the operation, including any required firmware restart. The current release uses a separately installed takeover helper for fonts, backgrounds and default covers.
+- Develop on `main` in Go with `CGO_ENABLED=0`. Port all Customizer functionality to Go; use its C source and v2 handoff as references only. Do not resume the C port or add a C/CGo customization daemon. Host-side build tools may remain Python/shell.
+- One visible Toolbox app, one primary installation ZIP, one customization engine. The hidden takeover companion may invoke the same Go executable; keep the existing supported fallback until a replacement is verified.
+- Finish app-side implementation and tests before proposing additional firmware changes. Use existing supported firmware capabilities; never fake activation when a capability is absent.
+- Preserve all existing wallpaper browsing, previews, downloads, favourites, updates, storage management, lock screen exports and customization features.
+- Download, browse and preview startup GIFs exclusively in `/mnt/mmc/bootanimations/`. Ignore `.q2/bootanimations/` completely: no scan, fallback, import, migration or deletion.
+- Never modify xImage, rootfs.squashfs or firmware partitions. Preserve unrelated user files, firmware preferences and other apps' customizations. No unconditional unmounts or forced demo termination.
 
-| Feature | Available on main | Acceptance for the integrated release |
+## Target menu and interaction design
+
+```text
+Toolbox
+├── Wallpapers
+│   ├── Browse / My Wallpapers / Updates
+│   └── All Wallpapers / Favourites (inside My Wallpapers)
+├── Lock Screen
+├── Fonts
+│   ├── System Font
+│   └── CJK Font
+├── Now Playing
+│   ├── Background
+│   ├── Default Album Art
+│   └── Page Indicator Colors
+├── Appearance
+│   ├── List Background
+│   └── Icon Packs
+├── Startup Screen
+│   ├── Boot Logo
+│   └── Boot Animation
+├── Languages
+├── Charging Animation
+└── Settings
+    ├── Auto-Apply on Boot
+    ├── Apply Changes (when pending)
+    ├── Restart Q2 Pod
+    ├── Reset All to Stock
+    └── Storage Management
+```
+
+- Keep wallpaper and lock screen purposes distinct, backed by the same installed library. Retain the existing wallpaper tabs and gallery behavior; route any existing storage shortcut to the same Settings screen rather than implementing a second one.
+- Use data-driven menu identifiers and a navigation stack, not numeric index routing. Back returns to the parent category; wheel, button and touch navigation remain consistent. Display current selections and pending status.
+- Centre previews or selects as appropriate; selecting saves the desired state. Batch changes through a single conditional Apply Changes action, with an explicit apply/discard-or-keep-pending choice on exit when necessary. Avoid redundant Save & Return entries, unnecessary restarts and silent application.
+- Keep unfinished categories hidden or clearly marked unavailable until their apply/restore path is implemented. A prepared file is not an active customization.
+
+## Baseline and status
+
+Status refers to implementation on Go main, not physical-device acceptance.
+
+| Feature | Current baseline | Remaining acceptance |
 | --- | --- | --- |
-| Lock screen | Export or remove owned images, with a five-image limit | Select the active picture through the firmware picker logic. Verify the running lock screen and selection after reboot. Removing the active export must select a valid fallback. |
-| System font | Select a validated TTF or Stock and apply through the helper | Apply and restore from Fonts. Verify multilingual text and recovery after an invalid selection. |
-| Boot animation | Preview and activate a downloaded GIF on firmware with the compatible q2animprep commands (PR #5) | Verify the selected animation on next power-on, provide an in-app Default action and retain previews on unsupported firmware. |
-| Now Playing background | Preview a local image and apply through the helper | Apply or restore from its menu and verify the result in each supported theme. |
-| Default album art | Generate seven cover sizes and apply through the helper | Apply or restore from its menu. Verify each firmware view with an album missing artwork and one with embedded art. |
-| Wallpapers | Browse, download, update and manage packs and favourites | Preserve installed content, previews and favourites across upgrade and restore. |
+| Wallpapers | Browse, preview, verified downloads, favourites, updates, storage | Regression tests after consolidation |
+| Lock screen | Owned exports/removal, five-image limit | Native active selection/fallback when supported |
+| System font | TTF selection and temporary bind mount | Font preview, apply/restore hardware tests |
+| Now Playing background | Image preview, legacy 375×288 overlay | Resolve overlap with native theme backgrounds; preserve theme/layout behavior |
+| Default album art | Seven generated cover sizes and bind mounts | Hardware target and rendering checks |
+| Boot GIF | Catalog, root-folder download, preview, existing apply/fallback paths | Verify actual activation, Default and recovery |
+| Legacy Customizer import | Font/background library and selections | One-time, non-destructive migration; extend to v2 assets |
+| Batch selection | Saved selections and Save & Return | Unified pending/apply lifecycle |
+| CJK font | Selection and TTF validation | Actual safe apply/restore and preview |
+| Boot logo | 320×375 JPEG preparation | Actual safe apply/restore |
+| List backdrop | 375×320 PNG preparation | Actual safe apply/restore |
+| Languages | Basic TSV validation | Full format validation, activation and restore |
+| Icon packs | Pack validation | Target resolution, bounded mounts and restore |
+| Page indicator colors | dots.txt validation within icon packs | Independent control and safe combined layout patch |
+| Charging animation | Twelve-frame validation | Actual safe apply/restore |
+| Auto-apply / restart / reset | Existing boot helper route; incomplete lifecycle | Complete app-side controls and safe recovery |
 
-### Delivery order
+## Phase 1 — Remove redundancy and establish regression coverage (first)
 
-1. Add the firmware operations for selecting an active lock screen and cleanly handing off from Toolbox for changes that require a UI restart. Detect support at runtime. Keep GIF activation on the existing compatible firmware path.
-2. Connect the Toolbox controls and internal helper. Show success only after application completes. Surface failures and preserve a usable setting after interruption. Verify playback position and Wi-Fi preference across handoff.
-3. Migrate from the two-ZIP beta. Preserve saved selections and user files. Handle an existing helper selected as the boot target before retiring its entry. Keep the existing working apply route on older firmware.
-4. Verify opt-in reapplication after a cold boot, the Play/Pause bypass, Stock restoration and startup with the SD card removed. The integrated release requires all four. Record the firmware revision and hardware results before retiring the separate helper.
+- [ ] Replace the flat, hardcoded menu in `toolbox_ui.go` with the grouped model above. Add tests for parent/back navigation, scroll pagination, touch and wheel behavior, selection indicators and conditional apply controls.
+- [ ] Consolidate `saveSelection`, `validateExtra`, `prepareExtra` and related validation into a shared asset registry/pipeline (kind, source, validation, preview, preparation, target and restore policy). Unknown kinds fail closed.
+- [ ] Decode each image once per preparation operation; centralize bounded decoding, crop/scale, orientation, RGB conversion, PNG/JPEG encoding and previews. Fix missing backdrop/logo preview rendering. Cache previews within resource limits.
+- [ ] Use a shared background library for Now Playing and list backgrounds with independent selections; reuse font files for system/CJK selections where compatible. Preserve existing paths and marker compatibility through a non-destructive migration, not duplicate asset copies.
+- [ ] Replace imports on each menu entry with a versioned, idempotent migration; retain explicit rescan for newly added files. Import original/v2 assets where safe, report conflicts, preserve stock markers and never overwrite or delete legacy assets automatically.
+- [ ] Centralize storage/cache management and remove stale documentation. Preserve shared `lockscreenimage/packs/` data and favourites. Keep GIFs strictly in the root bootanimations directory.
+- [ ] Add regression tests for all working Go features before removing redundant code. Confirm pure-Go MIPS build and package compatibility.
 
-## P0 — Safety and compatibility
-- [ ] Never modify xImage, rootfs.squashfs or the firmware partition. Use validated, owned temporary bind mounts and atomic staging.
-- [ ] Verify stock restoration, SD removal, power loss, missing assets, mount conflicts and partial failures. Persistent /mnt/data overrides need explicit backups and restoration; SD removal alone may not restore them.
-- [ ] Verify upstream asset paths, theme constraints and firmware versions.
-- [ ] Validate on physical Q2 and Q2Emulator; emulator CAP_SYS_ADMIN restrictions require a gated emulator-only fallback or mock with restoration, never direct firmware writes on hardware.
+## Phase 2 — Unified Go apply/restore engine
 
-## P1 — Fonts and integrated application (Beta 2)
-- [ ] Validate existing default.ttf TrueType selection, 8 MiB limit, stock restore and multilingual rendering on hardware.
-- [ ] Add font previews, glyph coverage guidance and actionable validation errors.
-- [ ] Investigate global CJK font override (/mnt/data/q2-cjk.ttf), separate from default.ttf; verify TTF/OTF compatibility, memory usage and native theme 128 KiB font limit.
-- [ ] Implement one ZIP and one visible app with firmware-managed apply helper, using a supported firmware handoff. PR #724 concerned startup GIFs, a separate capability.
-- [ ] Provide explicit Auto-Apply on Boot toggle, preserve bypass and recovery, and reapply saved overlays before demo starts. Measure against the handoff's ~0.1 s overlay target. Do not change boot-target without consent.
-- [ ] Preserve Wi-Fi preference, playback state and normal card-app lifecycle; retain beta 1 fallback on unsupported firmware.
+- [ ] Define desired, prepared, applied and failed states with durable pending selections, structured errors and an explicit apply plan. Preflight all assets/targets and stage atomically before mutation; record ownership and recover interrupted operations.
+- [ ] Centralize temporary bind mounts (font, covers, background, icon/charging assets) and persistent overrides (CJK, theme assets, logo, language). Use allowlisted targets, regular-file checks, bounded sizes, symlink/path-traversal protection, ownership checks and rollback.
+- [ ] Preserve originals and verify backup integrity before persistent changes; restore only Toolbox-owned changes, including prior absence of a file. Handle external modifications without overwriting them. SD removal alone does not restore persistent /mnt/data changes.
+- [ ] Share one layout patching pipeline between Now Playing background and page indicator colors; avoid mounting the same layout twice, preserve children/translations and reject unknown layouts.
+- [ ] Resolve overlapping asset destinations deterministically (explicit cover/charging/background choices take priority over a general icon pack); reject unresolved conflicts. Track at least 512 mounts where resources allow; test memory and cleanup.
+- [ ] Reuse one Go executable for the app and internal apply mode. Keep Wi-Fi downloads separate from privileged takeover work. No new firmware changes in this phase.
 
-## P2 — Backgrounds, boot artwork and languages
-- [ ] Reconcile existing 375×288 Now Playing background with native theme support: handoff specifies playing.png up to 375×294, backdrop.png 375×320, each <=131072 bytes; verify upstream and prefer native theme mechanism.
-- [ ] Add list backdrop customization and independent stock restoration.
-- [ ] Add static boot logo (320×375 RGB JPEG, /mnt/data/boot-logo.jpg if supported), separate from existing startup GIFs.
-- [ ] Add custom language TSV import and restore (/mnt/data/q2-lang-*.tsv if supported).
-- [ ] Validate Minimal, Modern and Compact themes, light mode and rounded corners; preserve existing assets and settings.
+## Phase 3 — Finish every Customizer feature in Go
 
-## P3 — Default album art and icon packs
-- [x] Generate seven square default cover variants: play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels.\n- [ ] Verify all seven target filenames and rendered covers on hardware.
-- [ ] Import validated PNG/GIF icon packs with matching firmware asset names; stage in RAM and bind-mount only allowlisted destinations.
-- [ ] Support Now Playing page dots via two #RRGGBB values in dots.txt; patch verified slide_indicator1 fields only and reject unknown layouts.
-- [ ] Account for Minimal monochrome icons, Modern/Compact full color, white active quick-settings icons and 375×30 bar.png.
-- [ ] Support at least 512 tracked mounts where resources permit (handoff proposes raising C MAX_MOUNTS from 256 to 512; Go Toolbox need not introduce that constant). Stress-test full packs and cleanup.
+### Fonts
+- [ ] System and CJK font previews, glyph coverage and meaningful validation errors. System TTF limit currently 8 MiB; verify CJK size and actual firmware TrueType compatibility, including `/mnt/data/q2-cjk.ttf`, 128 KiB native theme limit and language-pack conflicts. Do not accept unsupported OTF/CFF/TTC merely by extension.
+- [ ] Apply/restore both independently and verify multilingual rendering.
 
-## P4 — Charging animation and recovery UI
-- [ ] Support big_charge1.png through big_charge12.png, 190×190, after verifying upstream asset paths.
-- [ ] Add clean Restart Q2 Pod and confirmed Reset All to Stock actions using supported lifecycle mechanisms.
-- [ ] Restore only Toolbox-owned mounts and persistent backups; preserve user artwork, favorites and unrelated app settings.
+### Now Playing and Appearance
+- [ ] Prefer supported native theme mechanism for playing.png (up to 375×294) and backdrop.png (375×320), RGB PNG <=131072 bytes; avoid parallel native/legacy background engines. Retain legacy fallback only when necessary, with explicit ownership and compatibility detection.
+- [ ] Preserve active theme and unrelated assets. Do not silently synthesize or replace THEME_ID or theme rules.
+- [ ] Generate and verify all seven stock cover targets: play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels.
+- [ ] Implement page indicator color selection and legacy two-line #RRGGBB dots.txt import. Patch only verified slide_indicator1 fields; combine with background changes in one layout.
+- [ ] Apply icon packs to matching allowlisted PNG/GIF targets. Verify Minimal monochrome, Modern/Compact color, white active quick-settings glyphs and 375×30 bar.png constraints. Check full GIF structure and total memory, not only the first frame.
+- [ ] Validate Minimal, Modern and Compact, light mode, rounded corners and both Now Playing layouts.
 
-## P5 — Packaging, documentation and release
-- [ ] Remove redundant customization mechanisms where native firmware features suffice.
-- [ ] Keep normal Toolbox network access independent of takeover application; preserve shared wallpaper and GIF catalog compatibility.
-- [ ] Document SD layout, formats, size limits, installation, recovery, emulator differences and known limitations.
-- [ ] Exclude copyrighted fonts and unlicensed artwork; maintain attribution.
-- [ ] Run Go tests, MIPS build, ELF/package checks, emulator smoke tests and real-device acceptance tests before stable release. Verify MIPS32r2 little-endian NAN2008 ABI against the supported toolchain; the handoff's Zig C build command is reference only.
-- [ ] Publish versioned ZIP assets and release notes after validation.
+### Startup Screen
+- [ ] Boot logo: crop/rotate to 320×375 RGB JPEG <=512 KiB. Use the verified native card boot-logo source and supported synchronization mechanism where possible; backup/restore any necessary persistent override.
+- [ ] Boot animation: preserve 375×320 GIF, <=512 KiB, <=3 seconds, bounded frame count/delay; SHA-256 verification for remote assets. Root-only storage, responsive looping preview before selection, Default restoration, offline browsing and clear unsupported-firmware fallback.
+- [ ] Verify static logo and GIF remain independent and survive reboot as intended.
+
+### Languages and Charging
+- [ ] Parse actual firmware TSV format and language codes, validate UTF-8/row limits, use supported language pack/persistent mechanism, and restore previous language and unrelated packs without clobbering config.ini.
+- [ ] Apply and restore all twelve big_charge1.png–big_charge12.png 190×190 frames as one group after verifying paths. Validate missing/corrupt frame and rollback behavior.
+
+### Settings and recovery
+- [ ] Implement confirmed Reset All to Stock for Toolbox-owned settings only; preserve downloads, favourites, exports and user files. Restore persistent backups and owned overlays. Report partial failures accurately.
+- [ ] Implement Restart Q2 Pod and opt-in Auto-Apply on Boot using existing supported lifecycle where possible. Never change boot-target without explicit consent; retain boot bypass and recovery. If unavailable, show a clear capability limitation rather than claiming completion.
+- [ ] Verify performance of reapplying overlays, targeting the handoff's approximately 0.1 s where realistic; measure actual device timings.
+
+## Phase 4 — App-side verification and packaging
+
+- [ ] Unit/integration tests for migration, validation, preview bounds, navigation, pending state, apply/restore, target conflicts, failed mounts, persistent backups, interruption and reset. Mock privileged operations on host; emulator-only fallback must be explicitly gated and never write firmware files on hardware.
+- [ ] Run go test -race ./..., packaging tests, static CGO_ENABLED=0 MIPS32r2 little-endian soft-float NAN2008 build and ZIP checks. Verify exactly one visible Toolbox entry, hidden helper using same Go executable, no native C binaries and no accidental legacy GIF path references in runtime code.
+- [ ] Document SD layout, shared libraries, migration, formats, limits, capabilities and recovery. Retain licenses, exclude unlicensed artwork/fonts. Keep old releases unchanged.
+- [ ] Measure package size, memory and preview responsiveness against prior Go builds. Test Q2Emulator and physical Q2, including multilingual text, playback/Wi-Fi recovery, SD removal and cold boot.
+
+## Phase 5 — Deferred firmware integration
+
+Only after app-side parity is implemented and tested, inventory any genuine firmware gaps (direct lock screen selection, restart handoff, boot lifecycle, native theme/language sync). Reuse existing capabilities first. Propose minimal firmware changes separately for approval. No arbitrary root command API, direct killing of demo, or unapproved boot-target edits. Maintain older-firmware fallbacks until validated.
 
 ## Release gates
 
-Beta 1: existing wallpaper, lock screen, boot GIF, font and background functionality; physical-device validation remains outstanding.
+- **Consolidation milestone:** grouped menu, unified validation, migration and regression checks.
+- **Go feature-parity beta:** all Customizer categories have actual Go apply/restore implementations, not preparation-only screens; unsupported firmware capabilities are explicitly reported. Native C port remains inactive.
+- **Integrated beta:** one primary ZIP/visible app, supported apply/restart and opt-in boot behavior, verified recovery.
+- **Stable release:** all relevant tests, packaging checks, emulator and physical-device acceptance pass. Record firmware revision, test results and known limitations; publish versioned artifacts only after validation.
 
-Beta 2: integrated application and safe boot lifecycle, contingent on upstream support.
-
-Later milestones: additional customization categories, large icon packs, reset and stable packaging. Mark tasks complete only after implementation and relevant tests; record firmware version and device test evidence.
+Update this document as work progresses. Distinguish source implementation, passing automated tests and physical-device verification. Do not mark a feature complete solely because a menu, validator or staged file exists.
