@@ -79,3 +79,28 @@ func TestV2AssetMigration(t *testing.T){
  if e:=migrateLegacyCustom(root,true);e==nil{t.Fatal("conflict not reported")}
  got,e:=os.ReadFile(filepath.Join(customDir(root,customIcons),"colors/dots.txt"));if e!=nil||string(got)!="#ffffff\n#555555\n"{t.Fatal("overwritten pack",e)}
 }
+
+func TestGroupedMenuWheelAndTouch(t *testing.T){
+ s,_,_:=flow(t);s.root=t.TempDir();s.home=true
+ s.turn(7);if s.homeIndex!=7{t.Fatal("wheel page",s.homeIndex)}
+ y:=barHeight()+12+2*toolboxRow+1
+ s.tap(100,y);if s.homeIndex!=8||s.menuPage!=""{t.Fatal("touch selects second-page row")}
+ s.tap(100,y);if s.menuPage!=menuSettings||s.homeIndex!=0{t.Fatal("touch opens submenu")}
+ s.press(keyReturn);if s.homeIndex!=8||s.menuPage!=""{t.Fatal("restore parent page")}
+ s.turn(-100);if s.homeIndex!=0{t.Fatal("wheel clamp",s.homeIndex)}
+ s.tap(100,barHeight()+12+5*toolboxRow+1);s.press(keyCentre)
+ if s.menuPage!=menuStartup{t.Fatal("startup submenu")}
+ s.tap(100,barHeight()+12+toolboxRow+1);s.press(keyCentre)
+ if s.home||s.tab!=3{t.Fatal("boot animation browser")}
+}
+func TestSharedAssetCollisionPreservesLocalSelection(t *testing.T){
+ root:=t.TempDir();if e:=initCustom(root);e!=nil{t.Fatal(e)}
+ for i,k:=range []customKind{customBG,customBackdrop}{
+  im:=image.NewRGBA(image.Rect(0,0,8+i,8));var b bytes.Buffer
+  if e:=png.Encode(&b,im);e!=nil{t.Fatal(e)}
+  if e:=os.WriteFile(filepath.Join(customDir(root,k),"same.png"),b.Bytes(),0600);e!=nil{t.Fatal(e)}
+ }
+ for _,k:=range []customKind{customBG,customBackdrop}{
+  path,e:=customAssetPath(root,k,"same.png");if e!=nil||path!=filepath.Join(customDir(root,k),"same.png"){t.Fatal("existing selection changed",k,path,e)}
+ }
+}

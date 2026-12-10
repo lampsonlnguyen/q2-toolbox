@@ -72,6 +72,8 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 ## Phase 1 — Remove redundancy and establish regression coverage (first)
 
+**Progress:** grouped UI, asset registry, shared libraries, pending marker, original/v2 asset migration and storage consolidation are implemented. The initial M1 revision [`8d8f729`](https://github.com/lampsonlnguyen/q2-toolbox/commit/8d8f729c76828eace8435ed33a9715297ac1712b) passed [Go race tests, cross-build and package checks](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48639969098). Subsequent v2 migration and wheel/touch regression changes need their own CI result. Physical-device validation remains outstanding. The undocumented v2 state.conf grammar is the only known source-format blocker for automatic legacy selection migration.
+
 - [x] Replace the flat, hardcoded menu in `toolbox_ui.go` with the grouped model above. Add tests for parent/back navigation, scroll pagination, touch and wheel behavior, selection indicators and conditional apply controls.
 - [x] Consolidate `saveSelection`, `validateExtra`, `prepareExtra` and related validation into a shared asset registry/pipeline (kind, source, validation, preview, preparation, target and restore policy). Unknown kinds fail closed.
 - [x] Decode each image once per preparation operation; centralize bounded decoding, crop/scale, orientation, RGB conversion, PNG/JPEG encoding and previews. Fix missing backdrop/logo preview rendering. Retain only the current preview; additional caching is deferred.
