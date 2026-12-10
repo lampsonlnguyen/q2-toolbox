@@ -60,7 +60,6 @@ func(s *store) getBoot(){
  s.start("BOOTGET",func(ctx context.Context)result{
   d:=filepath.Join(s.root,"bootanimations")
   data,e:=customRead(filepath.Join(d,p.file),bootMax)
-  if e!=nil&&p.digest!=""{data,e=customRead(filepath.Join(s.root,".q2","bootanimations",p.file),bootMax)}
   cached:=e==nil&&fmt.Sprintf("%x",sha256.Sum256(data))==p.digest
   if !cached&&p.digest!=""{var b bytes.Buffer;_,e=fetch(ctx,s.c,bootBase+p.file,&b,bootMax,nil);data=b.Bytes()}
   if e==nil&&p.digest!=""&&fmt.Sprintf("%x",sha256.Sum256(data))!=p.digest{e=fmt.Errorf("checksum mismatch")}
