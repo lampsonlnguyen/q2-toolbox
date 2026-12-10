@@ -20,10 +20,10 @@ func TestCustomSelection(t *testing.T){
  if n,e:=selected(root,customBG);n!=""||e!=nil{t.Fatal(n,e)}
 }
 func TestToolboxNavigation(t *testing.T){
- s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=2;s.press(keyCentre)
- if s.custom!=customFont||s.home{t.Fatal("font screen")};s.press(keyReturn);if !s.home{t.Fatal("return home")}
- s.homeIndex=3;s.press(keyCentre);if s.custom!=customBG{t.Fatal("background screen")}
- s.press(keyReturn);s.homeIndex=0;s.press(keyCentre);if s.home||s.tab!=0{t.Fatal("wallpapers")}
+ s,_,_:=flow(t);s.root=t.TempDir();s.home=true;s.homeIndex=2;s.press(keyCentre);s.press(keyCentre)
+ if s.custom!=customFont||s.home{t.Fatal("font screen")};s.press(keyReturn);if !s.home||s.menuPage!=menuFonts{t.Fatal("return to fonts")};s.press(keyReturn)
+ s.homeIndex=3;s.press(keyCentre);s.press(keyCentre);if s.custom!=customBG{t.Fatal("background screen")}
+ s.press(keyReturn);s.press(keyReturn);s.homeIndex=0;s.press(keyCentre);if s.home||s.tab!=0{t.Fatal("wallpapers")}
 }
 
 func TestLockScreenSection(t *testing.T){
@@ -55,8 +55,8 @@ func TestLegacyLibraryImportAndBatch(t *testing.T){
  for _,n:=range []string{"one.png","two.png"}{if e:=os.WriteFile(filepath.Join(legacy,n),b.Bytes(),0600);e!=nil{t.Fatal(e)}}
  if e:=importLegacyCustom(root);e!=nil{t.Fatal(e)}
  if len(customItems(root,customBG))!=3{t.Fatal("missing unselected assets")}
- s,_,_:=flow(t);s.root=root;s.home=true;s.homeIndex=3;s.press(keyCentre);s.customIndex=1;s.press(keyCentre);s.press(keyReturn)
+ s,_,_:=flow(t);s.root=root;s.home=true;s.homeIndex=3;s.press(keyCentre);s.press(keyCentre);s.customIndex=1;s.press(keyCentre);s.press(keyReturn)
  if !s.home||!s.customDirty||s.applyRequested{t.Fatal("selection must not apply prematurely")}
- s.homeIndex=2;s.press(keyCentre);s.press(keyCentre);s.press(keyReturn)
+ s.press(keyReturn);s.homeIndex=2;s.press(keyCentre);s.press(keyCentre);s.press(keyCentre);s.press(keyReturn)
  if !s.home||!s.customDirty||s.applyRequested{t.Fatal("batch selection")}
 }

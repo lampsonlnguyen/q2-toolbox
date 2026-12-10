@@ -21,7 +21,7 @@ Toolbox uses the firmware's theme, accent, light mode, rounded corners and click
 
 ## Installation
 
-On firmware advertising `toolboxapply`, selecting a font, background or default cover (including Stock) saves it; Save & Return requests the existing firmware takeover lifecycle. The main ZIP includes the hidden companion; the separate helper ZIP remains for older installations. Boot persistence is still opt-in through Power → Boot to → Toolbox Apply.
+On firmware advertising `toolboxapply`, selecting a font, background or default cover (including Stock) saves it; Apply Changes requests the existing firmware takeover lifecycle. The main ZIP includes the hidden companion; the separate helper ZIP remains for older installations. Boot persistence is still opt-in through Power → Boot to → Toolbox Apply.
 
 1. Download [toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.4.0-beta.1/toolbox.zip).
 2. Extract it to the root of your microSD card, preserving the hidden `.toolbox/` directory.
@@ -30,21 +30,22 @@ On firmware advertising `toolboxapply`, selecting a font, background or default 
 
 If upgrading from the old Wallpapers card app, remove the old app separately if you no longer need it. Do not delete `lockscreenimage/packs/` or your exported lock screen images: Toolbox reuses that shared library. Old app caches are not migrated automatically.
 
-## Main menu
+## Main menu (development branch)
 
 ```text
 Toolbox
 ├── Wallpapers
-│   ├── Browse
-│   ├── My Wallpapers
-│   └── Updates
 ├── Lock Screen
-├── Fonts
-├── Now Playing Backgrounds
-├── Boot Animations
-├── Default Album Art
-└── Save & Return
+├── Fonts → System Font / CJK Font
+├── Now Playing → Background / Default Album Art / Page Indicator Colors
+├── Appearance → List Background / Icon Packs
+├── Startup Screen → Boot Logo / Boot Animation
+├── Languages
+├── Charging Animation
+└── Settings → Auto-Apply / Apply Changes / Restart / Reset / Storage
 ```
+
+Apply Changes appears only when changes are pending in the current session. Unimplemented activation paths are explicitly marked; preview and preparation do not imply activation. Existing font and background directories are shared by their related selectors, retaining category-local precedence for older selections. The legacy import runs once per successful migration, with Play/Pause to rescan. Full persistent pending-state tracking and expanded activation are later milestones.
 
 ### Controls
 
@@ -80,7 +81,7 @@ Toolbox exports full-resolution 375 × 320 PNGs. Selected wallpapers have a chec
 
 ## Fonts and Now Playing backgrounds
 
-When opening a customization menu, Toolbox imports the original Customizer’s complete compatible font and background library and saved selections if no corresponding Toolbox selection exists. Existing Toolbox selections (including Stock) are preserved. The original `.customizer/` installation is left untouched. Conflicting files are reported rather than overwritten. On compatible firmware, Centre saves the selection, Back returns to the menu, and Save & Return requests application; older firmware keeps the existing boot-helper route.
+During the first successful migration, Toolbox imports the original Customizer’s complete compatible font and background library and saved selections if no corresponding Toolbox selection exists. Existing Toolbox selections (including Stock) are preserved. The original `.customizer/` installation is left untouched. Conflicting files are reported rather than overwritten. On compatible firmware, Centre saves the selection, Back returns to the menu, and Apply Changes requests application; older firmware keeps the existing boot-helper route.
 
 Install the optional **Toolbox Apply** helper before using these system customization features.
 

@@ -31,7 +31,7 @@ func applyCovers(root string) error {
  n,e:=selected(root,customCover);if e!=nil{return e}
  var data [][]byte
  if n!="" {
-  b,e:=customRead(filepath.Join(customDir(root,customCover),n),assetLimit);if e!=nil{return e}
+  b,e:=readCustomAsset(root,customCover,n);if e!=nil{return e}
   im,e:=backgroundImage(b);if e!=nil{return e}
   data,e=coverImages(im);if e!=nil{return e}
  }

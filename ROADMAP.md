@@ -60,7 +60,7 @@ Status refers to implementation on Go main, not physical-device acceptance.
 | Default album art | Seven generated cover sizes and bind mounts | Hardware target and rendering checks |
 | Boot GIF | Catalog, root-folder download, preview, existing apply/fallback paths | Verify actual activation, Default and recovery |
 | Legacy Customizer import | Font/background library and selections | One-time, non-destructive migration; extend to v2 assets |
-| Batch selection | Saved selections and Save & Return | Unified pending/apply lifecycle |
+| Batch selection | Saved selections and conditional Apply Changes (session-scoped) | Unified pending/apply lifecycle |
 | CJK font | Selection and TTF validation | Actual safe apply/restore and preview |
 | Boot logo | 320×375 JPEG preparation | Actual safe apply/restore |
 | List backdrop | 375×320 PNG preparation | Actual safe apply/restore |
@@ -72,13 +72,14 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 ## Phase 1 — Remove redundancy and establish regression coverage (first)
 
-- [ ] Replace the flat, hardcoded menu in `toolbox_ui.go` with the grouped model above. Add tests for parent/back navigation, scroll pagination, touch and wheel behavior, selection indicators and conditional apply controls.
-- [ ] Consolidate `saveSelection`, `validateExtra`, `prepareExtra` and related validation into a shared asset registry/pipeline (kind, source, validation, preview, preparation, target and restore policy). Unknown kinds fail closed.
-- [ ] Decode each image once per preparation operation; centralize bounded decoding, crop/scale, orientation, RGB conversion, PNG/JPEG encoding and previews. Fix missing backdrop/logo preview rendering. Cache previews within resource limits.
-- [ ] Use a shared background library for Now Playing and list backgrounds with independent selections; reuse font files for system/CJK selections where compatible. Preserve existing paths and marker compatibility through a non-destructive migration, not duplicate asset copies.
-- [ ] Replace imports on each menu entry with a versioned, idempotent migration; retain explicit rescan for newly added files. Import original/v2 assets where safe, report conflicts, preserve stock markers and never overwrite or delete legacy assets automatically.
-- [ ] Centralize storage/cache management and remove stale documentation. Preserve shared `lockscreenimage/packs/` data and favourites. Keep GIFs strictly in the root bootanimations directory.
-- [ ] Add regression tests for all working Go features before removing redundant code. Confirm pure-Go MIPS build and package compatibility.
+- [x] Replace the flat, hardcoded menu in `toolbox_ui.go` with the grouped model above. Add tests for parent/back navigation, scroll pagination, touch and wheel behavior, selection indicators and conditional apply controls.
+- [x] Consolidate `saveSelection`, `validateExtra`, `prepareExtra` and related validation into a shared asset registry/pipeline (kind, source, validation, preview, preparation, target and restore policy). Unknown kinds fail closed.
+- [x] Decode each image once per preparation operation; centralize bounded decoding, crop/scale, orientation, RGB conversion, PNG/JPEG encoding and previews. Fix missing backdrop/logo preview rendering. Retain only the current preview; additional caching is deferred.
+- [x] Use a shared background library for Now Playing and list backgrounds with independent selections; reuse font files for system/CJK selections where compatible. Preserve existing paths and marker compatibility through a non-destructive migration, not duplicate asset copies.
+- [x] Replace repeated original font/background imports with a versioned migration and explicit rescan; preserve stock markers and legacy files.
+- [ ] Extend migration to v2 asset libraries and selections after verifying their on-disk formats.
+- [x] Route the Settings storage entry and wallpaper shortcut to the same cache/storage screen; update menu documentation. Preserve shared `lockscreenimage/packs/` data and favourites. Keep GIFs strictly in the root bootanimations directory.
+- [ ] Run existing and new Go regression tests and confirm pure-Go MIPS build and package compatibility. Source implementation of M1 consolidation is underway; build and device validation are separate.
 
 ## Phase 2 — Unified Go apply/restore engine
 

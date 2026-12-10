@@ -25,6 +25,7 @@ type result struct { kind string; packs []pack; thumb []byte; id string; err err
 type store struct {
  applyRequested bool
  customDirty bool
+ menuPage menuID; menuStack []menuFrame; menuExitPrompt, migrationChecked, settingsFromMenu bool
  homeMessage string
  home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
  bootDigest string; bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
@@ -193,7 +194,7 @@ func runToolbox() (exitCode int){
      s.bootMessage="Centre: preview"
     }
    case "BOOTAPPLY":if r.err!=nil{s.bootMessage=r.err.Error()}else{s.bootMessage="Startup animation set."}
-   case "BOOTGET":if r.err!=nil{s.bootMessage="Could not load GIF";log.Print(r.err)}else{s.bootMessage="";s.bootDigest=r.id;if !s.home&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
+   case "BOOTGET":if r.err!=nil{s.bootMessage="Could not load GIF";log.Print(r.err)}else{s.bootMessage="";s.bootDigest=r.id;if !s.home&&!s.settings&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
    case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
    case "PREVIEW","IMAGE","BOOTPREVIEW":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}

@@ -150,7 +150,8 @@ func promptBox() (y, h, rows int) {
 }
 
 // prompt asks before an act, as the theme's pop-up: Cancel, then the act.
-func prompt(im *image.RGBA, title, act string, chosen int) {
+func prompt(im *image.RGBA, title, act string, chosen int) {promptChoices(im,title,tr("Cancel"),act,chosen)}
+func promptChoices(im *image.RGBA, title, cancel, act string, chosen int) {
 	for i := range im.Pix {
 		if i&3 != 3 {
 			im.Pix[i] /= 2
@@ -176,7 +177,7 @@ func prompt(im *image.RGBA, title, act string, chosen int) {
 		box(im, popX+2, y+2, popW-4, h-4, 10, p.box)
 	}
 	big.text(im, viewW/2, y+(top-y-popRow)/2, popW-24, popRow, alignCentre, title, p.title)
-	for i, s := range []string{tr("Cancel"), act} {
+	for i, s := range []string{cancel, act} {
 		ry, ink := top+i*popRow, p.text
 		if i == chosen {
 			ink = p.pickText

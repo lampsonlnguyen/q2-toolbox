@@ -61,12 +61,12 @@ func(s *store)measureStorage()storageInfo{
 }
 func(s *store)openSettings(){
  if s.busy!=""{s.message="Wait for the one in progress";return}
- s.settings=true;s.settingsRow=0;s.confirm=false;s.storage=s.measureStorage();s.message=""
+ s.settings=true;s.settingsFromMenu=false;s.settingsRow=0;s.confirm=false;s.storage=s.measureStorage();s.message=""
 }
 var settingsRows=[...]string{"Refresh Catalog","Clear Preview Cache"}
 func settingsTop()int{return barHeight()+128}
 func(s *store)drawSettings(im *image.RGBA){
- titleBar(im,tr("Settings"))
+ titleBar(im,tr("Storage Management"))
  st:=s.storage;mb:=func(n uint64)string{if n>=1<<30{return fmt.Sprintf("%.1f GB",float64(n)/(1<<30))};return fmt.Sprintf("%.1f MB",float64(n)/1048576)}
  free:=tr("Unknown");if st.freeKnown{free=mb(st.free)}
  for i,v:=range [][2]string{{"Collections",fmt.Sprint(st.collections)},{"Wallpapers",fmt.Sprintf("%d · %s",st.images,mb(st.art))},{"Preview Cache",mb(st.cache)},{"Free Space",free}}{
@@ -83,7 +83,7 @@ func(s *store)drawSettings(im *image.RGBA){
 }
 func pageRow()int{return byTheme(48,32)}
 func(s *store)settingsAction(){
- switch s.settingsRow{case 0:s.settings=false;s.refresh();case 1:s.ask()}
+ switch s.settingsRow{case 0:if !s.settingsFromMenu{s.settings=false};if s.c!=nil{s.refresh()};case 1:s.ask()}
 }
 func(s *store)clearCache(){
  _,e:=cacheFiles(s.cache,true)
@@ -92,7 +92,7 @@ func(s *store)clearCache(){
 }
 func(s *store)handleSettings(e event,w *wheelMotion)bool{
  if s.confirm{if s.prompted(e,w){s.clearCache()};return false}
- if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.settings=false;return false}
+ if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.settings=false;if s.settingsFromMenu{s.settingsFromMenu=false;s.backHome()};return false}
  if e.kind=='k'&&e.act=='u'&&e.code==keyCentre{s.settingsAction();return false}
  if e.kind=='w'{s.settingsRow=min(max(s.settingsRow+w.eventSteps(e),0),len(settingsRows)-1)}
  if e.kind=='t'&&e.act=='u'&&e.y>=settingsTop()&&e.y<settingsTop()+len(settingsRows)*pageRow(){s.settingsRow=(e.y-settingsTop())/pageRow();s.settingsAction()}

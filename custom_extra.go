@@ -22,16 +22,29 @@ const (
  customCharging customKind = "charging"
  customLang customKind = "lang"
 )
-var allCustomKinds = []customKind{customFont,customBG,customCover,customCJK,customLogo,customBackdrop,customIcons,customCharging,customLang}
+type assetClass uint8
+const(classFont assetClass=iota+1;classImage;classPack;classLanguage)
+type assetSpec struct {title string; class assetClass; applicable bool; preparedName string}
+var assetSpecs=map[customKind]assetSpec{
+ customFont:{"System Font",classFont,true,""},
+ customCJK:{"CJK Font",classFont,false,""},
+ customBG:{"Background",classImage,true,""},
+ customCover:{"Default Album Art",classImage,true,""},
+ customLogo:{"Boot Logo",classImage,false,"boot-logo.jpg"},
+ customBackdrop:{"List Background",classImage,false,"backdrop.png"},
+ customIcons:{"Icon Packs",classPack,false,""},
+ customCharging:{"Charging Animation",classPack,false,""},
+ customLang:{"Languages",classLanguage,false,""},
+}
+var allCustomKinds=[]customKind{customFont,customBG,customCover,customCJK,customLogo,customBackdrop,customIcons,customCharging,customLang}
 var assetNameRE=regexp.MustCompile(`^[A-Za-z0-9_-]+\.(png|gif)$`)
 var languageNameRE=regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}\.tsv$`)
 var dotColorRE=regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-
-func packKind(k customKind)bool{return k==customIcons||k==customCharging}
-func imageKind(k customKind)bool{return k==customBG||k==customCover||k==customLogo||k==customBackdrop}
-func customTitle(k customKind)string{
- switch k{case customFont:return "Fonts";case customBG:return "Now Playing Backgrounds";case customCover:return "Default Album Art";case customCJK:return "CJK Fonts";case customLogo:return "Static Boot Logo";case customBackdrop:return "List Background";case customIcons:return "Icon Packs";case customCharging:return "Charging Animation";case customLang:return "Languages"};return string(k)
-}
+func knownCustom(k customKind)bool{_,ok:=assetSpecs[k];return ok}
+func packKind(k customKind)bool{return assetSpecs[k].class==classPack}
+func imageKind(k customKind)bool{return assetSpecs[k].class==classImage}
+func customApplicable(k customKind)bool{return assetSpecs[k].applicable}
+func customTitle(k customKind)string{return assetSpecs[k].title}
 func pngRGB(im image.Image,w,h int)([]byte,error){
  // An opaque RGBA image is encoded by Go as RGB PNG.
  scaled:=backgroundScale(im,w,h)
@@ -61,7 +74,7 @@ func readDots(path string)([]string,error){
 type packAsset struct{name string; data []byte}
 func packAssets(root string,k customKind,n string)([]packAsset,error){
  if !customName(k,n){return nil,errors.New("Invalid pack name")}
- dir:=filepath.Join(customDir(root,k),n);st,e:=os.Lstat(dir);if e!=nil{return nil,e};if !st.IsDir(){return nil,errors.New("Invalid pack directory")}
+ dir,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};st,e:=os.Lstat(dir);if e!=nil{return nil,e};if !st.IsDir(){return nil,errors.New("Invalid pack directory")}
  entries,e:=os.ReadDir(dir);if e!=nil{return nil,e};if len(entries)>513{return nil,errors.New("Pack exceeds 512 assets")}
  out:=[]packAsset{};total:=0
  for _,entry:=range entries{
@@ -80,28 +93,24 @@ func packAssets(root string,k customKind,n string)([]packAsset,error){
  if len(out)==0{if k!=customIcons{return nil,errors.New("Empty pack")};if _,e:=readDots(filepath.Join(dir,"dots.txt"));e!=nil{return nil,errors.New("Empty icon pack")}}
  return out,nil
 }
-func validateExtra(root string,k customKind,n string)error{
- if packKind(k){_,e:=packAssets(root,k,n);return e}
- b,e:=customRead(filepath.Join(customDir(root,k),n),assetLimit);if e!=nil{return e}
- switch k{
- case customCJK:return fontData(b)
- case customLang:
-  if len(b)>1024*1024||!languageNameRE.MatchString(n)||!bytes.Contains(b,[]byte("\t"))||bytes.Contains(b,[]byte{0}){return errors.New("Invalid language TSV")};return nil
- case customLogo,customBackdrop:
-  im,e:=backgroundImage(b);if e!=nil{return e};if k==customLogo{_,e=logoJPEG(im)}else{_,e=pngRGB(im,375,320)};return e
+// One bounded read and one decode per selection. Preview-only assets are
+// prepared in Toolbox's own directory, never in firmware storage.
+func prepareCustom(root string,k customKind,n string,save bool)error{
+ spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return errors.New("Invalid asset or category")}
+ if spec.class==classPack{_,e:=packAssets(root,k,n);return e}
+ b,e:=readCustomAsset(root,k,n);if e!=nil{return e}
+ switch spec.class{
+ case classFont:return fontData(b)
+ case classLanguage:
+  if len(b)>1024*1024||!bytes.Contains(b,[]byte("\t"))||bytes.Contains(b,[]byte{0}){return errors.New("Invalid language TSV")};return nil
+ case classImage:
+  im,e:=backgroundImage(b);if e!=nil{return e}
+  if spec.preparedName==""{return nil}
+  var out []byte
+  if k==customLogo{out,e=logoJPEG(im)}else{out,e=pngRGB(im,375,320)}
+  if e!=nil||!save{return e}
+  dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}
+  return atomicFile(filepath.Join(dir,spec.preparedName),out)
  }
  return errors.New("Unsupported customization")
-}
-// Export normalized assets to the app directory for later firmware integration.
-// This does not claim to activate firmware assets or overwrite system settings.
-func prepareExtra(root string,k customKind,n string)error{
- if n==""{return nil}
- if e:=validateExtra(root,k,n);e!=nil{return e}
- if k!=customLogo&&k!=customBackdrop{return nil}
- b,e:=customRead(filepath.Join(customDir(root,k),n),assetLimit);if e!=nil{return e}
- im,e:=backgroundImage(b);if e!=nil{return e}
- var out []byte;name:="backdrop.png"
- if k==customLogo{out,e=logoJPEG(im);name="boot-logo.jpg"}else{out,e=pngRGB(im,375,320)};if e!=nil{return e}
- dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}
- return atomicFile(filepath.Join(dir,name),out)
 }

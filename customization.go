@@ -32,7 +32,7 @@ func initCustom(root string)error{
  if e:=safeDir(customBase(root));e!=nil{return e};for _,k:=range allCustomKinds{if e:=safeDir(customDir(root,k));e!=nil{return e}};return nil
 }
 func customName(k customKind,n string)bool{
- if n==""||len(n)>120||strings.HasPrefix(n,".")||strings.ContainsAny(n,"/\\\x00\r\n"){return false}
+ if !knownCustom(k)||n==""||len(n)>120||strings.HasPrefix(n,".")||strings.ContainsAny(n,"/\\\x00\r\n"){return false}
  if packKind(k){return n!=".."&&!strings.Contains(n,"..")};if k==customLang{return languageNameRE.MatchString(n)};ext:=strings.ToLower(filepath.Ext(n));if k==customFont||k==customCJK{return ext==".ttf"};return ext==".png"||ext==".jpg"||ext==".jpeg"
 }
 func customRead(path string,limit int)([]byte,error){
@@ -40,6 +40,7 @@ func customRead(path string,limit int)([]byte,error){
  f,e:=os.Open(path);if e!=nil{return nil,e};defer f.Close();b,e:=io.ReadAll(io.LimitReader(f,int64(limit)+1));if e==nil&&len(b)>limit{e=errors.New("File too large")};return b,e
 }
 func selected(root string,k customKind)(string,error){
+ if !knownCustom(k){return "",errors.New("Unknown customization category")}
  b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){return "",nil};if e!=nil{return "",e}
  n:=strings.TrimRight(string(b),"\r\n");if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
 }
@@ -64,15 +65,12 @@ func importLegacyCustom(root string) error {
   }
   if _,e:=os.Lstat(selectionPath(root,entry.k));e==nil{continue}else if !os.IsNotExist(e){problems=append(problems,e);continue}
   b,e:=customRead(filepath.Join(legacy,entry.file),256);if os.IsNotExist(e){continue};if e!=nil{problems=append(problems,e);continue}
-  n:=strings.TrimRight(string(b),"\r\n");if n==""{continue};if !customName(entry.k,n)||conflicts[n]{problems=append(problems,fmt.Errorf("Invalid or conflicting legacy selection: %s",n));continue}
+  n:=strings.TrimRight(string(b),"\r\n");if n==""{if e=saveSelection(root,entry.k,"");e!=nil{problems=append(problems,e)};continue};if !customName(entry.k,n)||conflicts[n]{problems=append(problems,fmt.Errorf("Invalid or conflicting legacy selection: %s",n));continue}
   if e=saveSelection(root,entry.k,n);e!=nil{problems=append(problems,e)}
  }
  return errors.Join(problems...)
 }
-func customItems(root string,k customKind)[]string{
- out:=[]string{""}; entries,e:=os.ReadDir(customDir(root,k));if e!=nil{return out}
- for _,v:=range entries{if len(out)>=129{break};if ((packKind(k)&&v.IsDir())||(!packKind(k)&&v.Type().IsRegular()))&&customName(k,v.Name()){out=append(out,v.Name())}};return out
-}
+func customItems(root string,k customKind)[]string{return listCustomAssets(root,k)}
 func fontData(b []byte)error{
  if len(b)<12||binary.BigEndian.Uint32(b)!=0x10000{return errors.New("Expected TrueType font")}
  n:=int(binary.BigEndian.Uint16(b[4:]));if n<1||n>256||12+16*n>len(b){return errors.New("Invalid font directory")}
@@ -92,9 +90,9 @@ func backgroundScale(src image.Image,w,h int)*image.RGBA{
  for y:=0;y<h;y++{for x:=0;x<w;x++{out.Set(x,y,src.At(ox+x*sw/w,oy+y*sh/h))}};return out
 }
 func saveSelection(root string,k customKind,n string)error{
- if e:=initCustom(root);e!=nil{return e};if k!=customFont&&k!=customBG&&k!=customCover{if e:=prepareExtra(root,k,n);e!=nil{return e};return atomicFile(selectionPath(root,k),[]byte(n+"\n"))};if n!=""{
- if !customName(k,n){return errors.New("Invalid name")};b,e:=customRead(filepath.Join(customDir(root,k),n),assetLimit);if e!=nil{return e}
- if k==customFont{e=fontData(b)}else{_,e=backgroundImage(b)};if e!=nil{return e}}
+ if !knownCustom(k){return errors.New("Unknown customization category")}
+ if e:=initCustom(root);e!=nil{return e}
+ if n!=""{if e:=prepareCustom(root,k,n,true);e!=nil{return e}}
  return atomicFile(selectionPath(root,k),[]byte(n+"\n"))
 }
 var bgKeys=[]string{"style:normal:bg_image","style:normal:bg_image_draw_type","style:disable:bg_image","style:disable:bg_image_draw_type","style:focused:bg_image","style:focused:bg_image_draw_type"}
@@ -121,12 +119,12 @@ func detachOwned(src,dst string)error{on,e:=ownedMount(src,dst);if e!=nil{return
 func bindAsset(src,dst string,b []byte)error{if e:=atomicFile(src,b);e!=nil{return e};return syscall.Mount(src,dst,"",syscall.MS_BIND,"")}
 func applyFont(root string)error{
  n,e:=selected(root,customFont);if e!=nil{return e};var b []byte
- if n!=""{b,e=customRead(filepath.Join(customDir(root,customFont),n),assetLimit);if e==nil{e=fontData(b)};if e!=nil{return e}}
+ if n!=""{b,e=readCustomAsset(root,customFont,n);if e==nil{e=fontData(b)};if e!=nil{return e}}
  src:=filepath.Join(customTmp,"font.ttf");if e=detachOwned(src,fontTarget);e!=nil{return e};if n==""{return nil};return bindAsset(src,fontTarget,b)
 }
 func applyBackground(root string)error{
  n,e:=selected(root,customBG);if e!=nil{return e};var encoded bytes.Buffer
- if n!=""{b,e:=customRead(filepath.Join(customDir(root,customBG),n),assetLimit);if e!=nil{return e};im,e:=backgroundImage(b);if e!=nil{return e};if e=png.Encode(&encoded,backgroundScale(im,375,288));e!=nil{return e}}
+ if n!=""{b,e:=readCustomAsset(root,customBG,n);if e!=nil{return e};im,e:=backgroundImage(b);if e!=nil{return e};if e=png.Encode(&encoded,backgroundScale(im,375,288));e!=nil{return e}}
  page,bg:=filepath.Join(customTmp,"playing_page.bin"),filepath.Join(customTmp,"np.png")
  for _,p:=range [][2]string{{page,pageTarget},{bg,bgTarget}}{if _,e:=ownedMount(p[0],p[1]);e!=nil{return e}}
  if e=detachOwned(page,pageTarget);e!=nil{return e};if e=detachOwned(bg,bgTarget);e!=nil{return e};if n==""{return nil}
