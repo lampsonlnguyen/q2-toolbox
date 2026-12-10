@@ -59,7 +59,7 @@ Status refers to implementation on Go main, not physical-device acceptance.
 | Now Playing background | Image preview, legacy 375×288 overlay | Resolve overlap with native theme backgrounds; preserve theme/layout behavior |
 | Default album art | Seven generated cover sizes and bind mounts | Hardware target and rendering checks |
 | Boot GIF | Catalog, root-folder download, preview, existing apply/fallback paths | Verify actual activation, Default and recovery |
-| Legacy Customizer import | Font/background library and selections | One-time, non-destructive migration; extend to v2 assets |
+| Legacy Customizer import | Font/background library and selections | Versioned migration implemented for documented asset libraries; state.conf selections remain unverified |
 | Batch selection | Saved selections and conditional Apply Changes (persistent pending marker) | Unified pending/apply lifecycle |
 | CJK font | Selection and TTF validation | Actual safe apply/restore and preview |
 | Boot logo | 320×375 JPEG preparation | Actual safe apply/restore |
@@ -77,7 +77,8 @@ Status refers to implementation on Go main, not physical-device acceptance.
 - [x] Decode each image once per preparation operation; centralize bounded decoding, crop/scale, orientation, RGB conversion, PNG/JPEG encoding and previews. Fix missing backdrop/logo preview rendering. Retain only the current preview; additional caching is deferred.
 - [x] Use a shared background library for Now Playing and list backgrounds with independent selections; reuse font files for system/CJK selections where compatible. Preserve existing paths and marker compatibility through a non-destructive migration, not duplicate asset copies.
 - [x] Replace repeated original font/background imports with a versioned migration and explicit rescan; preserve stock markers and legacy files.
-- [ ] Extend migration to v2 asset libraries and selections after verifying their on-disk formats.
+- [x] Extend migration to documented v2 cover, boot-logo, language, icon and charging asset libraries; fonts/backgrounds already share libraries. Preserve existing files and report conflicts.
+- [ ] Migrate v2 state.conf selections only after its actual grammar is available; the handoff does not specify keys or values. Unsupported OTF/CFF files remain untouched.
 - [x] Route the Settings storage entry and wallpaper shortcut to the same cache/storage screen; update menu documentation. Preserve shared `lockscreenimage/packs/` data and favourites. Keep GIFs strictly in the root bootanimations directory.
 - [ ] Run existing and new Go regression tests and confirm pure-Go MIPS build and package compatibility. M1 source implementation and additional tests are committed; build and device validation are separate.
 

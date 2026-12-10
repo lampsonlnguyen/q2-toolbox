@@ -74,12 +74,15 @@ func readDots(path string)([]string,error){
 type packAsset struct{name string; data []byte}
 func packAssets(root string,k customKind,n string)([]packAsset,error){
  if !customName(k,n){return nil,errors.New("Invalid pack name")}
- dir,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};st,e:=os.Lstat(dir);if e!=nil{return nil,e};if !st.IsDir(){return nil,errors.New("Invalid pack directory")}
+ dir,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};return packAssetsAt(k,dir)
+}
+func packAssetsAt(k customKind,dir string)([]packAsset,error){
+ if !packKind(k){return nil,errors.New("Invalid pack category")};st,e:=os.Lstat(dir);if e!=nil{return nil,e};if !st.IsDir(){return nil,errors.New("Invalid pack directory")}
  entries,e:=os.ReadDir(dir);if e!=nil{return nil,e};if len(entries)>513{return nil,errors.New("Pack exceeds 512 assets")}
  out:=[]packAsset{};total:=0
  for _,entry:=range entries{
   name:=entry.Name();if k==customIcons&&name=="dots.txt"{if _,e:=readDots(filepath.Join(dir,name));e!=nil{return nil,e};continue}
-  if !assetNameRE.MatchString(name)||!entry.Type().IsRegular(){return nil,fmt.Errorf("Invalid pack asset: %s",name)}
+  if len(out)>=512||!assetNameRE.MatchString(name)||!entry.Type().IsRegular(){return nil,fmt.Errorf("Invalid pack asset: %s",name)}
   if k==customCharging{valid:=false;for i:=1;i<=12;i++{if name==fmt.Sprintf("big_charge%d.png",i){valid=true}};if !valid{return nil,errors.New("Unexpected charging frame")}}
   b,e:=customRead(filepath.Join(dir,name),1024*1024);if e!=nil{return nil,e}
   cfg,format,e:=image.DecodeConfig(bytes.NewReader(b));if e!=nil||cfg.Width<1||cfg.Height<1||cfg.Width>1024||cfg.Height>1024||format!=strings.TrimPrefix(filepath.Ext(name),"."){return nil,fmt.Errorf("Invalid image: %s",name)}
@@ -99,18 +102,21 @@ func prepareCustom(root string,k customKind,n string,save bool)error{
  spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return errors.New("Invalid asset or category")}
  if spec.class==classPack{_,e:=packAssets(root,k,n);return e}
  b,e:=readCustomAsset(root,k,n);if e!=nil{return e}
+ out,e:=validateCustomBytes(k,n,b);if e!=nil||!save||spec.preparedName==""{return e}
+ dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}
+ return atomicFile(filepath.Join(dir,spec.preparedName),out)
+}
+func validateCustomBytes(k customKind,n string,b []byte)([]byte,error){
+ spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return nil,errors.New("Invalid asset or category")}
  switch spec.class{
- case classFont:return fontData(b)
+ case classFont:return nil,fontData(b)
  case classLanguage:
-  if len(b)>1024*1024||!bytes.Contains(b,[]byte("\t"))||bytes.Contains(b,[]byte{0}){return errors.New("Invalid language TSV")};return nil
+  if len(b)>1024*1024||!bytes.Contains(b,[]byte("\t"))||bytes.Contains(b,[]byte{0}){return nil,errors.New("Invalid language TSV")};return nil,nil
  case classImage:
-  im,e:=backgroundImage(b);if e!=nil{return e}
-  if spec.preparedName==""{return nil}
-  var out []byte
-  if k==customLogo{out,e=logoJPEG(im)}else{out,e=pngRGB(im,375,320)}
-  if e!=nil||!save{return e}
-  dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}
-  return atomicFile(filepath.Join(dir,spec.preparedName),out)
+  im,e:=backgroundImage(b);if e!=nil{return nil,e}
+  if spec.preparedName==""{return nil,nil}
+  if k==customLogo{return logoJPEG(im)}
+  return pngRGB(im,375,320)
  }
- return errors.New("Unsupported customization")
+ return nil,errors.New("Unsupported customization")
 }

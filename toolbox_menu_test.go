@@ -2,6 +2,7 @@ package main
 
 import (
  "bytes"
+ "fmt"
  "image"
  "image/png"
  "os"
@@ -61,4 +62,20 @@ func TestPreparedOnlyDoesNotRequestApply(t *testing.T){
  selectMenuID(t,s,menuStartup);selectMenuID(t,s,"boot-logo")
  s.press(keyCentre)
  if s.customDirty||s.applyRequested||customPending(s.root){t.Fatal("prepared-only selection requested apply")}
+}
+
+func TestV2AssetMigration(t *testing.T){
+ root:=t.TempDir();legacy:=filepath.Join(root,".customizer")
+ for _,d:=range []string{"covers","boot-logos","lang","icons/colors","charging/frames"}{if e:=os.MkdirAll(filepath.Join(legacy,d),0755);e!=nil{t.Fatal(e)}}
+ var b bytes.Buffer;if e:=png.Encode(&b,image.NewRGBA(image.Rect(0,0,190,190)));e!=nil{t.Fatal(e)}
+ for _,p:=range []string{"covers/c.png","boot-logos/logo.png"}{if e:=os.WriteFile(filepath.Join(legacy,p),b.Bytes(),0600);e!=nil{t.Fatal(e)}}
+ if e:=os.WriteFile(filepath.Join(legacy,"lang","vi.tsv"),[]byte("Hello\tHello\tXin chao\n"),0600);e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(legacy,"icons/colors/dots.txt"),[]byte("#ffffff\n#555555\n"),0600);e!=nil{t.Fatal(e)}
+ for i:=1;i<=12;i++{if e:=os.WriteFile(filepath.Join(legacy,"charging/frames",fmt.Sprintf("big_charge%d.png",i)),b.Bytes(),0600);e!=nil{t.Fatal(e)}}
+ if e:=migrateLegacyCustom(root,false);e!=nil{t.Fatal(e)}
+ for _,k:=range []customKind{customCover,customLogo,customLang,customIcons,customCharging}{if len(customItems(root,k))!=2{t.Fatal("missing",k)};if n,e:=selected(root,k);n!=""||e!=nil{t.Fatal("guessed selection",k,n,e)}}
+ if e:=migrateLegacyCustom(root,true);e!=nil{t.Fatal("idempotence",e)}
+ if e:=os.WriteFile(filepath.Join(legacy,"icons/colors/dots.txt"),[]byte("#000000\n#555555\n"),0600);e!=nil{t.Fatal(e)}
+ if e:=migrateLegacyCustom(root,true);e==nil{t.Fatal("conflict not reported")}
+ got,e:=os.ReadFile(filepath.Join(customDir(root,customIcons),"colors/dots.txt"));if e!=nil||string(got)!="#ffffff\n#555555\n"{t.Fatal("overwritten pack",e)}
 }
