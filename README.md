@@ -111,7 +111,7 @@ The helper uses temporary bind mounts rather than rewriting firmware files. It p
 
 ## Boot Animations
 
-Open **Toolbox → Boot Animations**, highlight a GIF and press Centre to download it and start a looping preview. Press Centre or tap the bottom bar to use it at startup. Back or a tap above the bar closes the preview. Activation requires firmware with the q2animprep startup picker, such as the boot-animation build from lampsonlnguyen/q2-pod. A matching JPEG preview is generated for the firmware picker.
+Open **Toolbox → Boot Animations**. Saved GIFs in `/bootanimations/` appear first and work offline. Tap a GIF or press Centre to start its looping preview. Press Back to cancel. Press Centre again or tap the bottom bar to set the animation. With the toolboxapply firmware capability, Toolbox exits to prepare the animation through the hidden helper and the player UI restarts. The animation plays on the next boot. Older builds with q2animprep use that utility. Otherwise use **Display → Appearance → Startup Screen** to finish selection.
 
 The content library validates 375 × 320 GIFs with a maximum 512 KiB file size, 3-second duration and approximately 15 FPS. GIF data is verified against the catalog digest before installation. Downloads are saved to `bootanimations/`.
 

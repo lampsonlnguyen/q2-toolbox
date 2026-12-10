@@ -10,6 +10,7 @@ import (
  "net/http"
  "os"
  "os/signal"
+ "strings"
  "sync/atomic"
  "syscall"
  "time"
@@ -26,7 +27,7 @@ type store struct {
  customDirty bool
  homeMessage string
  home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
- bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
+ bootDigest string; bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
  bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
  root,dir,cache string; c *http.Client; packs []pack
  index,tab int; message string; busy string; cancel context.CancelFunc
@@ -155,7 +156,9 @@ func (s *store) handle(e event,w *wheelMotion)bool{
 }
 func main(){os.Exit(runToolbox())}
 func runToolbox() (exitCode int){
- if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=applyCustomizations("/mnt/mmc");e!=nil{log.Fatal(e)};return 0}
+ if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=errors.Join(applyStartup(),applyCustomizations("/mnt/mmc"));e!=nil{log.Fatal(e)};return 0}
+ // A failed handoff must not carry a GIF into a later Save & Return.
+ if os.Getenv("Q2_CARD")==""{_ = os.Remove(bootRequest)}
  ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())
  initLanguage(configFile)
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
@@ -183,9 +186,14 @@ func runToolbox() (exitCode int){
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
    switch r.kind{
-   case "BOOTCAT":if r.err!=nil{s.bootMessage="Catalog unavailable"}else{s.bootEntries=r.boots;s.bootIndex=min(s.bootIndex,max(0,len(r.boots)-1));s.bootMessage="Choose a GIF to download"}
+   case "BOOTCAT":
+    if r.err!=nil{s.bootMessage="Offline: saved GIFs"}else{
+     seen:=map[string]bool{};for _,p:=range s.bootEntries{seen[strings.ToLower(p.file)]=true}
+     for _,p:=range r.boots{if !seen[strings.ToLower(p.file)]{s.bootEntries=append(s.bootEntries,p)}}
+     s.bootMessage="Centre: preview"
+    }
    case "BOOTAPPLY":if r.err!=nil{s.bootMessage=r.err.Error()}else{s.bootMessage="Startup animation set."}
-   case "BOOTGET":if r.err!=nil{s.bootMessage="Download failed";log.Print(r.err)}else{s.bootMessage="GIF saved.";if !s.home&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
+   case "BOOTGET":if r.err!=nil{s.bootMessage="Could not load GIF";log.Print(r.err)}else{s.bootMessage="";s.bootDigest=r.id;if !s.home&&s.custom==""&&s.tab==3{s.beginBootPreview(r.animation)}}
    case "CHECKING":if r.err!=nil{s.message="Can't reach GitHub"}else{s.packs=r.packs;s.clamp();s.message="Catalog updated"}
    case "PREVIEW","IMAGE","BOOTPREVIEW":if r.err==nil{s.cacheImage(r.id,r.thumb)}else if !errors.Is(r.err,context.Canceled){s.failed[r.id]=true}
    case "MANIFEST":if s.gallery!=nil&&r.id==key(*s.gallery){if r.err==nil{s.images=r.images;s.galleryError=false;s.clampImage()}else{s.galleryError=true;s.message="Can't reach GitHub"}}

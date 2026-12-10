@@ -45,27 +45,35 @@ func bootValidate(b []byte)error{
  };return fmt.Errorf("GIF truncated")
 }
 func(s *store) changeTab(t int){s.tab=t;s.bootPending=false;s.index=0;s.clamp();if t==3{s.refreshBoot()}}
-func(s *store) refreshBoot(){if s.c==nil||s.results==nil{return};s.start("BOOTCAT",func(ctx context.Context)result{var b bytes.Buffer;_,e:=fetch(ctx,s.c,bootBase+"catalog.txt",&b,maxCatalog,nil);if e!=nil{return result{err:e}};p,e:=bootCatalog(b.Bytes());return result{boots:p,err:e}})}
+func(s *store) refreshBoot(){
+ s.bootEntries=nil;s.bootIndex=0;s.bootMessage=""
+ files,_:=os.ReadDir(filepath.Join(s.root,"bootanimations"))
+ for _,f:=range files{
+  if bootName(f.Name())&&f.Type().IsRegular(){
+   s.bootEntries=append(s.bootEntries,bootEntry{file:f.Name(),title:strings.TrimSuffix(f.Name(),filepath.Ext(f.Name()))})
+  }
+ }
+ if s.c==nil||s.results==nil{return};s.start("BOOTCAT",func(ctx context.Context)result{var b bytes.Buffer;_,e:=fetch(ctx,s.c,bootBase+"catalog.txt",&b,maxCatalog,nil);if e!=nil{return result{err:e}};p,e:=bootCatalog(b.Bytes());return result{boots:p,err:e}})}
 func(s *store) getBoot(){
  if s.c==nil||s.results==nil||s.bootIndex<0||s.bootIndex>=len(s.bootEntries)||s.busy!=""{return}
  p:=s.bootEntries[s.bootIndex];s.bootMessage="Loading preview..."
  s.start("BOOTGET",func(ctx context.Context)result{
   d:=filepath.Join(s.root,"bootanimations")
-  data,e:=regularBytes(filepath.Join(d,p.file),bootMax)
-  if e!=nil{data,e=regularBytes(filepath.Join(s.root,".q2","bootanimations",p.file),bootMax)}
+  data,e:=customRead(filepath.Join(d,p.file),bootMax)
+  if e!=nil&&p.digest!=""{data,e=customRead(filepath.Join(s.root,".q2","bootanimations",p.file),bootMax)}
   cached:=e==nil&&fmt.Sprintf("%x",sha256.Sum256(data))==p.digest
-  if !cached{var b bytes.Buffer;_,e=fetch(ctx,s.c,bootBase+p.file,&b,bootMax,nil);data=b.Bytes()}
-  if e==nil&&fmt.Sprintf("%x",sha256.Sum256(data))!=p.digest{e=fmt.Errorf("checksum mismatch")}
+  if !cached&&p.digest!=""{var b bytes.Buffer;_,e=fetch(ctx,s.c,bootBase+p.file,&b,bootMax,nil);data=b.Bytes()}
+  if e==nil&&p.digest!=""&&fmt.Sprintf("%x",sha256.Sum256(data))!=p.digest{e=fmt.Errorf("checksum mismatch")}
   if e==nil{e=bootValidate(data)}
   var g *gif.GIF
   if e==nil{g,e=gif.DecodeAll(bytes.NewReader(data))}
   if e==nil{e=ctx.Err()}
-  if e==nil{e=safeDir(d);if e==nil{e=saveBootDecoded(d,p.file,data,g)}}
+  if e==nil&&p.digest!=""{e=safeDir(d);if e==nil{e=saveBootDecoded(d,p.file,data,g)}}
   if e==nil{e=ctx.Err()}
-  return result{err:e,animation:g}
+  return result{err:e,animation:g,id:fmt.Sprintf("%x",sha256.Sum256(data))}
  })
 }
-func bootKey(p bootEntry)string{return "boot-"+p.digest}
+func bootKey(p bootEntry)string{if p.digest==""{return "saved-"+p.file};return "boot-"+p.digest}
 func(s *store) requestBootThumb(){
  if s.bootAnimation!=nil||s.c==nil||s.results==nil||s.busy!=""{return}
  start:=s.bootIndex/2*2
@@ -73,6 +81,14 @@ func(s *store) requestBootThumb(){
   p:=s.bootEntries[i];id:=bootKey(p)
   if s.previews[id]!=nil||s.failed[id]{continue}
   s.start("BOOTPREVIEW",func(ctx context.Context)result{
+   if p.digest==""{
+    data,e:=customRead(filepath.Join(s.root,"bootanimations",p.file),bootMax)
+    if e==nil{e=bootValidate(data)}
+    if e!=nil{return result{id:id,err:e}}
+    frame,e:=gif.Decode(bytes.NewReader(data));if e!=nil{return result{id:id,err:e}}
+    im:=image.NewRGBA(image.Rect(0,0,375,320));draw.Draw(im,frame.Bounds(),frame,frame.Bounds().Min,draw.Src)
+    return result{id:id,thumb:resizeRaw(im.Pix,94,80)}
+   }
    path:=filepath.Join(s.cache,id+".rgb565")
    if b,e:=regularBytes(path,thumbBytes);e==nil{return result{id:id,thumb:b}}
    var b bytes.Buffer
@@ -84,7 +100,7 @@ func(s *store) requestBootThumb(){
  }
 }
 func(s *store) drawBoot(im *image.RGBA){
- if s.bootAnimation!=nil{draw.Draw(im,im.Bounds(),s.bootCanvas,image.Point{},draw.Src);rect(im,0,viewH-32,viewW,32,ui.rest);sans14.text(im,viewW/2,viewH-32,viewW-32,32,alignCentre,"Centre: use at startup    Back: close",ui.ink);return}
+ if s.bootAnimation!=nil{draw.Draw(im,im.Bounds(),s.bootCanvas,image.Point{},draw.Src);rect(im,0,viewH-32,viewW,32,ui.rest);sans14.text(im,viewW/2,viewH-32,viewW-32,32,alignCentre,"Centre: Set at startup    Back: Cancel",ui.ink);return}
  titleBar(im,"Boot Animations");sans14.text(im,viewW/2,barHeight(),320,tabsHeight(),alignCentre,"Choose a GIF to preview",ui.quiet)
  start:=s.bootIndex/2*2
  for i:=start;i<len(s.bootEntries)&&i<start+2;i++{
@@ -106,11 +122,15 @@ func(s *store) handleBoot(e event,w *wheelMotion)bool{if s.bootAnimation!=nil{
    if apply && s.bootIndex>=0 && s.bootIndex<len(s.bootEntries){
     path:=filepath.Join(s.root,"bootanimations",s.bootEntries[s.bootIndex].file)
     s.bootMessage="Setting startup animation..."
+    if _,err:=os.Stat("/usr/bin/q2animprep");os.IsNotExist(err){
+     if err:=queueStartup(s.root,s.bootEntries[s.bootIndex].file,s.bootDigest);err!=nil{s.bootMessage=err.Error()}else{s.applyRequested=true}
+     return false
+    }
     s.start("BOOTAPPLY",func(ctx context.Context) result {return result{err:activateBoot(ctx,path)}})
    }
   }
   return false
- };if s.busy=="BOOTAPPLY"{return false};if s.busy=="BOOTGET"{if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.cancel()};return false};if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.backHome()};case keyPrev:s.bootIndex=max(0,s.bootIndex-1);case keyNext:s.bootIndex=min(max(0,len(s.bootEntries)-1),s.bootIndex+1);case keyCentre:if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){s.bootIndex=i;if s.busy=="BOOTPREVIEW"{s.bootPending=true;s.cancel()}else{s.getBoot()}}}};return false}
+ };if s.busy=="BOOTAPPLY"{return false};if s.busy=="BOOTGET"{if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{s.cancel()};return false};if e.kind=='w'{s.bootIndex=min(max(s.bootIndex+w.eventSteps(e),0),max(0,len(s.bootEntries)-1))};if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:if s.busy=="BOOTGET"||s.busy=="BOOTCAT"{s.cancel()}else{s.backHome()};case keyPrev:s.bootIndex=max(0,s.bootIndex-1);case keyNext:s.bootIndex=min(max(0,len(s.bootEntries)-1),s.bootIndex+1);case keyCentre:if s.busy=="BOOTPREVIEW"||s.busy=="BOOTCAT"&&len(s.bootEntries)>0{s.bootPending=true;s.cancel()}else{s.getBoot()};case keyPlay:s.refreshBoot()}};if e.kind=='t'&&e.act=='u'{if e.y>=rowsTop()&&e.y<rowsTop()+2*rowHeight{i:=s.bootIndex/2*2+(e.y-rowsTop())/rowHeight;if i<len(s.bootEntries){s.bootIndex=i;if s.busy=="BOOTPREVIEW"||s.busy=="BOOTCAT"&&len(s.bootEntries)>0{s.bootPending=true;s.cancel()}else{s.getBoot()}}}};return false}
 
  // Generate the firmware thumbnail once at download time, not while browsing Settings.
 func saveBoot(dir,name string,data []byte) error {
@@ -149,7 +169,7 @@ func saveBootDecoded(dir,name string,data []byte,animation *gif.GIF) error {
   i:=s.bootFrame
   if i<len(g.Disposal)&&g.Disposal[i]==gif.DisposalPrevious{if s.bootRestore==nil{s.bootRestore=image.NewRGBA(canvas.Bounds())};draw.Draw(s.bootRestore,canvas.Bounds(),canvas,image.Point{},draw.Src)}
   f:=g.Image[i];draw.Draw(canvas,f.Bounds(),f,f.Bounds().Min,draw.Over)
-  delay:=100*time.Millisecond;if i<len(g.Delay){delay=max(delay,time.Duration(g.Delay[i])*10*time.Millisecond)}
+  delay:=100*time.Millisecond;if i<len(g.Delay){if g.Delay[i]>=2{delay=time.Duration(g.Delay[i])*10*time.Millisecond}}
   s.bootNext=now.Add(delay);return true
  }
 
