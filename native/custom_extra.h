@@ -36,7 +36,7 @@ static int valid_pack(const char *k,const char *path){
   if(gif){if(n>=13&&(!memcmp(d,"GIF87a",6)||!memcmp(d,"GIF89a",6))){w=d[6]|d[7]<<8;h=d[8]|d[9]<<8;}}
   else if(n>=8&&!memcmp(d,"\x89PNG\r\n\x1a\n",8))stbi_info_from_memory(d,(int)n,&w,&h,&c);
   if(w<1||h<1||w>1024||h>1024){free(d);ok=0;break;}
-  if(!gif){unsigned char *p=stbi_load_from_memory(d,(int)n,&w,&h,&c,4);if(!p)ok=0;stbi_image_free(p);}
+  {unsigned char *p=stbi_load_from_memory(d,(int)n,&w,&h,&c,4);if(!p)ok=0;stbi_image_free(p);}
   if(!strcmp(k,"charging")){
    int frame=0;for(int i=1;i<=12;i++){char wanted[32];snprintf(wanted,sizeof wanted,"big_charge%d.png",i);if(!strcmp(name,wanted))frame=i;}
    if(!frame||w!=190||h!=190||gif)ok=0;else frames|=1u<<(frame-1);

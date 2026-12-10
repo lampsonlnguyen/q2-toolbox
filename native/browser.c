@@ -23,6 +23,13 @@
 #include <unistd.h>
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_ONLY_GIF
+#define STBI_MAX_DIMENSIONS 4096
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+#include "boot.h"
 #define LOGICAL_W 375
 #define LOGICAL_H 320
 #define PANEL_W 320
@@ -301,7 +308,7 @@ static int draw_ttf_text(fb_t *fb, const ttf_t *t, int x, int y_top, float px,
     return (int)(cur_x + 0.5f);
 }
 
-enum view { COLLECTIONS, IMAGES, PREVIEW, ONLINE, HOME, LOCAL };
+enum view { COLLECTIONS, IMAGES, PREVIEW, ONLINE, HOME, LOCAL, BOOT_ONLINE, BOOT_PREVIEW };
 struct item { char name[256], label[256]; };
 struct browser {
     struct item *items;
@@ -314,6 +321,11 @@ struct browser {
     int category;
     int root;
     int dirty,apply_requested;
+    unsigned char *animation;
+    int *delays, frames, frame;
+    long long next_frame;
+    char preview_name[256], boot_file[96];
+    int preview_category;
 };
 static int compare(const void *a, const void *b) {
     return strcasecmp(((const struct item *)a)->name, ((const struct item *)b)->name);
@@ -394,8 +406,8 @@ static int load_picture(struct browser *b) {
     }
     fclose(f);return ok;
 }
-static const char *sections[]={"Installed Wallpapers","Download Wallpapers","Fonts","Now Playing Backgrounds","Default Album Art","Saved Boot Animations","CJK Fonts","Static Boot Logo","List Background","Languages","Icon Packs","Charging Animation","Save & Return"};
-static const char *folders[]={NULL,NULL,"fonts","backgrounds","covers","bootanimations","cjk-fonts","boot-logos","backdrops","lang","icons","charging",NULL};
+static const char *sections[]={"Installed Wallpapers","Download Wallpapers","Fonts","Now Playing Backgrounds","Default Album Art","Saved Boot Animations","CJK Fonts","Static Boot Logo","List Background","Languages","Icon Packs","Charging Animation","Save & Return","Download Boot Animations"};
+static const char *folders[]={NULL,NULL,"fonts","backgrounds","covers","bootanimations","cjk-fonts","boot-logos","backdrops","lang","icons","charging",NULL,NULL};
 #define SECTION_COUNT (sizeof sections/sizeof *sections)
 #define APPLY_HELPER "/mnt/mmc/.toolbox-apply/q2-toolbox-apply"
 static int helper_call(const char *mode,const char *kind,const char *name){pid_t pid=fork();if(pid<0)return 0;if(!pid){execl(APPLY_HELPER,APPLY_HELPER,mode,kind,name,(char*)0);_exit(127);}int status;while(waitpid(pid,&status,0)<0)if(errno!=EINTR)return 0;return WIFEXITED(status)&&WEXITSTATUS(status)==0;}
@@ -407,6 +419,7 @@ static void home(struct browser *b){
     free(b->items);b->items=rows;b->count=SECTION_COUNT;b->index=b->category;b->view=HOME;strcpy(b->message,b->dirty?"Changes saved; choose Save & Return":"");
 }
 static int local_options(struct browser *b){
+    b->preview_name[0]=0;
     int boot=b->category==5,pack=b->category==10||b->category==11;
     if(!boot&&(b->category==2||b->category==3))helper_call("--import",NULL,NULL);
     const char *base=boot?"/mnt/mmc":"/mnt/mmc/.toolbox";
@@ -456,17 +469,66 @@ static void save_local(struct browser *b){
     if(ok)b->dirty=1;
     strcpy(b->message,!ok?"Invalid asset or save failed":b->category>=6?"Prepared; activation pending":"Saved. Back to menu.");
 }
+static long long milliseconds(void){struct timespec ts;clock_gettime(CLOCK_MONOTONIC,&ts);return (long long)ts.tv_sec*1000+ts.tv_nsec/1000000;}
+static unsigned char *browser_read(const char *path,size_t limit,size_t *size){
+ int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);if(fd<0)return NULL;struct stat st;unsigned char *d=NULL;
+ FILE *f=fdopen(fd,"rb");if(!f){close(fd);return NULL;}
+ if(!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_size>0&&(uint64_t)st.st_size<=limit){
+  d=malloc((size_t)st.st_size);if(d&&fread(d,1,(size_t)st.st_size,f)!=(size_t)st.st_size){free(d);d=NULL;}
+  if(d)*size=(size_t)st.st_size;
+ }fclose(f);return d;
+}
+static void end_animation(struct browser *b){stbi_image_free(b->animation);stbi_image_free(b->delays);b->animation=NULL;b->delays=NULL;b->frames=0;b->view=BOOT_ONLINE;}
+static int begin_animation(struct browser *b,const char *name){
+ if(!boot_filename(name))return 0;
+ char path[512];snprintf(path,sizeof path,"/mnt/mmc/bootanimations/%s",name);size_t n=0;unsigned char *d=browser_read(path,BOOT_MAX,&n);
+ if(!d||!boot_validate(d,n)){free(d);return 0;}
+ int w,h,c,z=0;int *delays=NULL;unsigned char *frames=stbi_load_gif_from_memory(d,(int)n,&delays,&w,&h,&z,&c,4);free(d);
+ if(!frames||w!=375||h!=320||z<1||z>46){stbi_image_free(frames);stbi_image_free(delays);return 0;}
+ b->animation=frames;b->delays=delays;b->frames=z;b->frame=0;b->next_frame=milliseconds()+100;if(name!=b->boot_file)strcpy(b->boot_file,name);b->view=BOOT_PREVIEW;return 1;
+}
+static int boot_online(struct browser *b){
+ FILE *f=fopen("/mnt/mmc/.toolbox/boot-catalog.txt","r");struct boot_entry rows[64];int n=f?boot_catalog(f,rows):0;if(f)fclose(f);
+ if(n<0)return 0;struct item *items=calloc(n?n:1,sizeof(*items));if(!items)return 0;
+ for(int i=0;i<n;i++){strcpy(items[i].name,rows[i].file);strcpy(items[i].label,rows[i].title);}
+ free(b->items);b->items=items;b->count=n;b->index=0;b->view=BOOT_ONLINE;strcpy(b->message,n?"Centre: preview   Play: refresh":"Play: download catalog");return 1;
+}
+static void local_preview(struct browser *b,fb_t *fb,palette_t *pal,ttf_t *font){
+ if(b->category!=3&&b->category!=4&&b->category!=7&&b->category!=8)return;
+ const char *name=b->items[b->index].name;
+ if(b->preview_category!=b->category||strcmp(b->preview_name,name)){
+  b->preview_category=b->category;strcpy(b->preview_name,name);
+  memset(b->picture,0,128*98*4);
+  if(*name){
+   char path[512];snprintf(path,sizeof path,"/mnt/mmc/.toolbox/%s/%s",folders[b->category],name);
+   size_t n=0;unsigned char *d=browser_read(path,8u*1024*1024,&n);int w,h,c;
+   if(d&&stbi_info_from_memory(d,(int)n,&w,&h,&c)&&w>0&&h>0&&(uint64_t)w*h<=2097152){
+    unsigned char *p=stbi_load_from_memory(d,(int)n,&w,&h,&c,4);
+    if(p){int sw=w,sh=h;if(sw*98>sh*128)sw=sh*128/98;else sh=sw*98/128;if(!sw)sw=1;if(!sh)sh=1;
+     for(int y=0;y<98;y++)for(int x=0;x<128;x++){unsigned char *v=p+4*((((h-sh)/2+y*sh/98)*w)+(w-sw)/2+x*sw/128);b->picture[y*128+x]=0xff000000u|((uint32_t)v[0]<<16)|((uint32_t)v[1]<<8)|v[2];}
+     stbi_image_free(p);
+    }
+   }free(d);
+  }
+ }
+ fill_rect(fb,228,65,128,98,pal->card);
+ if(*name&&b->picture[0])for(int y=0;y<98;y++)memcpy(fb->buf+(65+y)*375+228,b->picture+y*128,128*4);
+ draw_ttf_text(fb,font,229,168,13,*name?"Live preview":"Stock",pal->muted,360);
+}
 static void paint(struct browser *b,fb_t *fb,ttf_t *font,palette_t *pal) {
-    if(b->view==PREVIEW) memcpy(fb->buf,b->picture,sizeof(fb->buf));
+    if(b->view==BOOT_PREVIEW&&b->animation){unsigned char *p=b->animation+(size_t)b->frame*375*320*4;for(int i=0;i<375*320;i++)fb->buf[i]=0xff000000u|((uint32_t)p[4*i]<<16)|((uint32_t)p[4*i+1]<<8)|p[4*i+2];fill_rect(fb,0,288,375,32,pal->bg);draw_ttf_text(fb,font,20,294,14,"Centre: use at startup   Back: close",pal->text,355);}
+    else if(b->view==PREVIEW) memcpy(fb->buf,b->picture,sizeof(fb->buf));
     else {
         fill_rect(fb,0,0,375,320,pal->bg);
-        draw_ttf_text(fb,font,32,8,23,b->view==HOME?"Toolbox":b->view==LOCAL?sections[b->category]:b->view==COLLECTIONS?"My Wallpapers":b->view==ONLINE?"Download Wallpapers":"Collection",pal->text,351);
+        draw_ttf_text(fb,font,32,8,23,b->view==HOME?"Toolbox":b->view==LOCAL?sections[b->category]:b->view==COLLECTIONS?"My Wallpapers":b->view==ONLINE?"Download Wallpapers":b->view==BOOT_ONLINE?"Boot Animations":"Collection",pal->text,351);
+        int preview=b->view==LOCAL&&(b->category==3||b->category==4||b->category==7||b->category==8);
         size_t top=b->index/6*6;
         for(size_t i=top;i<b->count && i<top+6;i++){
             int y=44+(int)(i-top)*38;
-            if(i==b->index)fill_rrect(fb,16,y,343,36,8,pal->card_sel);
-            draw_ttf_text(fb,font,30,y+4,20,b->items[i].label,i==b->index?pal->sel_text:pal->text,345);
+            if(i==b->index)fill_rrect(fb,16,y,preview?200:343,36,8,pal->card_sel);
+            draw_ttf_text(fb,font,30,y+4,20,b->items[i].label,i==b->index?pal->sel_text:pal->text,preview?214:345);
         }
+        if(preview)local_preview(b,fb,pal,font);
         draw_ttf_text(fb,font,32,278,16,b->view==COLLECTIONS?"Play: browse downloads":b->message,pal->muted,345);
     }
     fb_present(fb);
@@ -493,12 +555,14 @@ static void work(struct browser *b,int refresh){
     if(b->worker>0)return;
     pid_t pid=fork();
     if(pid==0){
-        if(refresh)execl(APP "/store","store","refresh",(char*)0);
+        if(b->view==BOOT_ONLINE){if(refresh)execl(APP "/store","store","boot-refresh",(char*)0);else execl(APP "/store","store","boot-get",b->items[b->index].name,(char*)0);}
+        else if(refresh)execl(APP "/store","store","refresh",(char*)0);
         else execl(APP "/store","store","install",b->items[b->index].name,(char*)0);
         _exit(127);
     }
     if(pid<0){strcpy(b->message,"Could not start download");return;}
-    b->worker=pid;b->refreshing=refresh;
+    b->worker=pid;b->refreshing=refresh+(b->view==BOOT_ONLINE?2:0);
+    if(b->view==BOOT_ONLINE&&!refresh)strcpy(b->boot_file,b->items[b->index].name);
     strcpy(b->message,refresh?"Refreshing catalog...":"Downloading collection...");
 }
 static int press(struct browser *b,int key) {
@@ -510,10 +574,13 @@ static int press(struct browser *b,int key) {
             if(b->category==0){if(!load_items(b,COLLECTIONS))strcpy(b->message,"No installed collections");}
             else if(b->category==1){if(!online(b))strcpy(b->message,"Catalog unavailable");}
             else if(b->category==12)return finish_custom(b);
+            else if(b->category==13){if(boot_online(b)&&!b->count)work(b,1);}
             else if(!local_options(b))strcpy(b->message,"Could not read folder");
         }
         return 1;
     }
+    if(b->view==BOOT_PREVIEW){if(key==218){char path[512];snprintf(path,sizeof path,"/mnt/mmc/bootanimations/%s",b->boot_file);int ok=firmware_animation("--preview",path)&&firmware_animation("--select",path);end_animation(b);strcpy(b->message,ok?"Startup screen set":"Saved; select in firmware Startup Screen");}else if(key==170)end_animation(b);return 1;}
+    if(b->view==BOOT_ONLINE){if(b->worker>0){if(key==170)kill(b->worker,SIGTERM);return 1;}if(key==170)home(b);else if(key==171)work(b,1);else if(key==218&&b->count)work(b,0);else if(key==222||key==223)move(b,key==222?-1:1);return 1;}
     if(b->view==LOCAL){
         if(key==170)home(b);
         else if(key==222||key==223)move(b,key==222?-1:1);
@@ -578,12 +645,14 @@ static int run(struct browser *b) {
     sigaction(SIGTERM,&sa,NULL);sigaction(SIGINT,&sa,NULL);
     result=0;int carry=0,units=sensitivity();long long last=0;
     while(!stopped){
+        if(b->view==BOOT_PREVIEW&&milliseconds()>=b->next_frame){b->frame=(b->frame+1)%b->frames;int delay=b->delays?b->delays[b->frame]:100;b->next_frame=milliseconds()+(delay<100?100:delay);}
         paint(b,&fb,&font,&pal);
         if(b->worker>0){
             int status;
             if(waitpid(b->worker,&status,WNOHANG)==b->worker){
                 b->worker=0;
                 int ok=WIFEXITED(status)&&!WEXITSTATUS(status);
+                if(b->refreshing>=2){if(ok&&b->view==BOOT_ONLINE){if(b->refreshing==3)ok=boot_online(b);else ok=begin_animation(b,b->boot_file);}if(!ok)strcpy(b->message,"Boot download or preview failed");continue;}
                 if(ok && b->refreshing && b->view==ONLINE)ok=online(b);
                 if(ok && !b->refreshing && b->view==COLLECTIONS)load_items(b,COLLECTIONS);
                 strcpy(b->message,!ok?"Download failed or already installed":b->refreshing?"Catalog updated":"Collection installed");
@@ -592,12 +661,13 @@ static int run(struct browser *b) {
             struct pollfd pollfd={fd,POLLIN,0};
             if(poll(&pollfd,1,200)<=0)continue;
         }
+        if(b->view==BOOT_PREVIEW){struct pollfd pfd={fd,POLLIN,0};if(poll(&pfd,1,25)<=0)continue;}
         char msg[256];ssize_t n=recv(fd,msg,sizeof(msg)-1,0);
         if(n<0){if(errno==EINTR)continue;result=1;break;}
         msg[n]=0;
         int k,x,y;
         if(sscanf(msg,"k u %d",&k)==1){carry=0;if(!press(b,k))break;}
-        else if(sscanf(msg,"w %d",&k)==1 && b->view!=PREVIEW){
+        else if(sscanf(msg,"w %d",&k)==1 && b->view!=PREVIEW&&b->view!=BOOT_PREVIEW){
             struct timespec ts;clock_gettime(CLOCK_MONOTONIC,&ts);
             long long now=(long long)ts.tv_sec*1000+ts.tv_nsec/1000000;
             if(now-last>140 || (k>0&&carry<0) || (k<0&&carry>0))carry=0;
@@ -605,7 +675,8 @@ static int run(struct browser *b) {
             move(b,-carry/units);carry%=units;
         } else if(sscanf(msg,"t u %d %d",&x,&y)==2){
             carry=0;
-            if(b->view==PREVIEW)b->view=IMAGES;
+            if(b->view==BOOT_PREVIEW){if(y>=288)press(b,218);else end_animation(b);}
+            else if(b->view==PREVIEW)b->view=IMAGES;
             else if(y>=44 && y<272){
                 size_t i=b->index/6*6+(size_t)(y-44)/38;
                 if(i<b->count){if(i==b->index){if(!press(b,218))break;}else b->index=i;}
@@ -638,5 +709,5 @@ int main(int argc,char **argv){
         if(b.picture)result=run(&b);
     }
     if(b.root>=0)close(b.root);
-    free(b.picture);free(b.items);return result;
+    stbi_image_free(b.animation);stbi_image_free(b.delays);free(b.picture);free(b.items);return result;
 }

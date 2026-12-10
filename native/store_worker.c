@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "catalog.h"
+#include "boot.h"
 #include "miniz.h"
 #include <curl/curl.h>
 #include <dirent.h>
@@ -137,9 +138,49 @@ zip_done:
 done:
     free(b.data);return ok;
 }
+#define BOOT_DIR CARD_ROOT "/bootanimations"
+#define BOOT_CATALOG CARD_ROOT "/.toolbox/boot-catalog.txt"
+static int write_boot_file(const char *path,const unsigned char *data,size_t n){
+ char tmp[768];if(snprintf(tmp,sizeof tmp,"%s.XXXXXX",path)>=(int)sizeof tmp)return 0;
+ int fd=mkstemp(tmp);if(fd<0)return 0;
+ FILE *f=fdopen(fd,"wb");if(!f){close(fd);unlink(tmp);return 0;}
+ int ok=fwrite(data,1,n,f)==n&&!fflush(f)&&!fsync(fd);if(fclose(f))ok=0;
+ if(ok)ok=!rename(tmp,path);if(!ok)unlink(tmp);return ok;
+}
+static int refresh_boot(void){
+ struct buffer b={.limit=65536};b.data=malloc(b.limit);if(!b.data)return 0;
+ int ok=fetch(ORIGIN "assets/boot_animations/catalog.txt",&b);
+ struct boot_entry rows[64];FILE *f=ok?fmemopen(b.data,b.size,"r"):NULL;
+ ok=f&&!memchr(b.data,0,b.size)&&boot_catalog(f,rows)>=0;if(f)fclose(f);
+ if(ok)ok=write_boot_file(BOOT_CATALOG,b.data,b.size);free(b.data);return ok;
+}
+static int boot_hash_ok(const unsigned char *d,size_t n,const char *expected){
+ unsigned char hash[32];char hex[65];if(!SHA256(d,n,hash))return 0;
+ for(int i=0;i<32;i++)snprintf(hex+2*i,3,"%02x",hash[i]);return !strcmp(hex,expected);
+}
+static int get_boot(const char *name){
+ if(!boot_filename(name)||!directory(BOOT_DIR))return 0;
+ FILE *f=fopen(BOOT_CATALOG,"r");if(!f)return 0;struct boot_entry rows[64];int n=boot_catalog(f,rows);fclose(f);
+ const struct boot_entry *entry=NULL;for(int i=0;i<n;i++)if(!strcmp(rows[i].file,name))entry=rows+i;if(!entry)return 0;
+ struct buffer b={.limit=BOOT_MAX};b.data=malloc(b.limit);if(!b.data)return 0;
+ char path[512],old[512],url[512];snprintf(path,sizeof path,BOOT_DIR "/%s",name);snprintf(old,sizeof old,CARD_ROOT "/.q2/bootanimations/%s",name);
+ int ok=0;
+ const char *candidates[]={path,old};for(int i=0;i<2&&!ok;i++){
+  int fd=open(candidates[i],O_RDONLY|O_NOFOLLOW|O_NONBLOCK);if(fd<0)continue;
+  struct stat st;FILE *in=fdopen(fd,"rb");if(!in){close(fd);continue;}
+  if(!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_size>0&&st.st_size<=BOOT_MAX){
+   b.size=fread(b.data,1,(size_t)st.st_size,in);ok=b.size==(size_t)st.st_size&&boot_hash_ok(b.data,b.size,entry->digest)&&boot_validate(b.data,b.size);
+  }fclose(in);
+ }
+ if(!ok){snprintf(url,sizeof url,ORIGIN "assets/boot_animations/%s",name);ok=fetch(url,&b)&&boot_hash_ok(b.data,b.size,entry->digest)&&boot_validate(b.data,b.size);}
+ if(ok&&!cancelled)ok=write_boot_file(path,b.data,b.size);else ok=0;
+ free(b.data);return ok;
+}
 int main(int argc,char **argv){
     signal(SIGTERM,cancel);signal(SIGINT,cancel);
     if(argc==2 && !strcmp(argv[1],"refresh"))return !refresh();
+    if(argc==2 && !strcmp(argv[1],"boot-refresh"))return !refresh_boot();
+    if(argc==3 && !strcmp(argv[1],"boot-get"))return !get_boot(argv[2]);
     if(argc!=3||strcmp(argv[1],"install"))return 2;
     FILE *f=fopen(CACHE,"r");if(!f)f=fopen(CARD_ROOT "/.toolbox/bundled.txt","r");
     if(!f)return 1;
