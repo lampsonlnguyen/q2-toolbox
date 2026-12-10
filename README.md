@@ -21,7 +21,7 @@ Toolbox uses the firmware's theme, accent, light mode, rounded corners and click
 
 ## Installation
 
-On firmware advertising `toolboxapply`, selecting a font, background or default cover (including Stock) saves it and requests the existing firmware takeover lifecycle automatically. The main ZIP includes the hidden companion; the separate helper ZIP remains for older installations. Boot persistence is still opt-in through Power → Boot to → Toolbox Apply.
+On firmware advertising `toolboxapply`, selecting a font, background or default cover (including Stock) saves it; Save & Return requests the existing firmware takeover lifecycle. The main ZIP includes the hidden companion; the separate helper ZIP remains for older installations. Boot persistence is still opt-in through Power → Boot to → Toolbox Apply.
 
 1. Download [toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/download/v0.4.0-beta.1/toolbox.zip).
 2. Extract it to the root of your microSD card, preserving the hidden `.toolbox/` directory.
@@ -42,7 +42,8 @@ Toolbox
 ├── Fonts
 ├── Now Playing Backgrounds
 ├── Boot Animations
-└── Default Album Art
+├── Default Album Art
+└── Save & Return
 ```
 
 ### Controls
@@ -79,7 +80,7 @@ Toolbox exports full-resolution 375 × 320 PNGs. Selected wallpapers have a chec
 
 ## Fonts and Now Playing backgrounds
 
-When opening a customization menu, Toolbox imports the original Customizer’s saved font and background selections and their selected assets if no corresponding Toolbox selection exists. Existing Toolbox selections (including Stock) are preserved. The original `.customizer/` installation is left untouched. Conflicting files are reported rather than overwritten. On compatible firmware, Centre saves the selection and Back requests application; older firmware keeps the existing boot-helper route.
+When opening a customization menu, Toolbox imports the original Customizer’s complete compatible font and background library and saved selections if no corresponding Toolbox selection exists. Existing Toolbox selections (including Stock) are preserved. The original `.customizer/` installation is left untouched. Conflicting files are reported rather than overwritten. On compatible firmware, Centre saves the selection, Back returns to the menu, and Save & Return requests application; older firmware keeps the existing boot-helper route.
 
 Install the optional **Toolbox Apply** helper before using these system customization features.
 

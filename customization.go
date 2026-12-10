@@ -43,24 +43,31 @@ func selected(root string,k customKind)(string,error){
  b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){return "",nil};if e!=nil{return "",e}
  n:=strings.TrimRight(string(b),"\r\n");if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
 }
-// Import only the original Customizer's selected assets, never overwrite an existing
-// Toolbox selection or asset, and leave the source installation intact.
+// Copy the complete compatible legacy library once per rescan, without overwriting.
 func importLegacyCustom(root string) error {
  if e:=initCustom(root);e!=nil{return e}
  legacy:=filepath.Join(root,".customizer")
  st,e:=os.Lstat(legacy);if os.IsNotExist(e){return nil};if e!=nil{return e};if !st.IsDir(){return errors.New("Invalid Customizer directory")}
+ var problems []error
  for _,entry:=range []struct{k customKind; file string}{{customFont,"active_font.txt"},{customBG,"active_bg.txt"}}{
-  if _,e:=os.Lstat(selectionPath(root,entry.k));e==nil{continue}else if !os.IsNotExist(e){return e}
-  b,e:=customRead(filepath.Join(legacy,entry.file),256);if os.IsNotExist(e){continue};if e!=nil{return e}
-  n:=strings.TrimRight(string(b),"\r\n");if n==""{continue};if !customName(entry.k,n){return errors.New("Invalid legacy selection")}
-  dir:=filepath.Join(legacy,string(entry.k));st,e:=os.Lstat(dir);if e!=nil{return e};if !st.IsDir(){return errors.New("Invalid legacy asset directory")}
-  b,e=customRead(filepath.Join(dir,n),assetLimit);if e!=nil{return e}
-  if entry.k==customFont{e=fontData(b)}else{_,e=backgroundImage(b)};if e!=nil{return e}
-  dst:=filepath.Join(customDir(root,entry.k),n)
-  if existing,e:=customRead(dst,assetLimit);e==nil{if !bytes.Equal(existing,b){return errors.New("Customizer asset conflicts with Toolbox file")}}else if os.IsNotExist(e){if e=atomicFile(dst,b);e!=nil{return e}}else{return e}
-  if e=saveSelection(root,entry.k,n);e!=nil{return e}
+  dir:=filepath.Join(legacy,string(entry.k))
+  st,e:=os.Lstat(dir);if os.IsNotExist(e){continue};if e!=nil||!st.IsDir(){problems=append(problems,fmt.Errorf("Invalid legacy %s directory",entry.k));continue}
+  items,e:=os.ReadDir(dir);if e!=nil{problems=append(problems,e);continue}
+  conflicts:=map[string]bool{}
+  for _,item:=range items{
+   n:=item.Name();if !item.Type().IsRegular()||!customName(entry.k,n){continue}
+   dst:=filepath.Join(customDir(root,entry.k),n)
+   b,e:=customRead(filepath.Join(dir,n),assetLimit);if e!=nil{problems=append(problems,e);conflicts[n]=true;continue}
+   if entry.k==customFont{e=fontData(b)}else{_,e=backgroundImage(b)}
+   if e!=nil{problems=append(problems,fmt.Errorf("%s: %w",n,e));conflicts[n]=true;continue}
+   if existing,e:=customRead(dst,assetLimit);e==nil{if !bytes.Equal(existing,b){problems=append(problems,fmt.Errorf("Customizer asset conflicts: %s",n));conflicts[n]=true}}else if os.IsNotExist(e){if e=atomicFile(dst,b);e!=nil{problems=append(problems,e);conflicts[n]=true}}else{problems=append(problems,e);conflicts[n]=true}
+  }
+  if _,e:=os.Lstat(selectionPath(root,entry.k));e==nil{continue}else if !os.IsNotExist(e){problems=append(problems,e);continue}
+  b,e:=customRead(filepath.Join(legacy,entry.file),256);if os.IsNotExist(e){continue};if e!=nil{problems=append(problems,e);continue}
+  n:=strings.TrimRight(string(b),"\r\n");if n==""{continue};if !customName(entry.k,n)||conflicts[n]{problems=append(problems,fmt.Errorf("Invalid or conflicting legacy selection: %s",n));continue}
+  if e=saveSelection(root,entry.k,n);e!=nil{problems=append(problems,e)}
  }
- return nil
+ return errors.Join(problems...)
 }
 func customItems(root string,k customKind)[]string{
  out:=[]string{""}; entries,e:=os.ReadDir(customDir(root,k));if e!=nil{return out}

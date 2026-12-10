@@ -23,6 +23,8 @@ func preview(im *image.RGBA,x,y int,b []byte){
 type result struct { kind string; packs []pack; thumb []byte; id string; err error; images []wallImage; boots []bootEntry; animation *gif.GIF }
 type store struct {
  applyRequested bool
+ customDirty bool
+ homeMessage string
  home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
  bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
  bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
