@@ -46,7 +46,7 @@ var toolboxMenus=map[menuID][]menuEntry{
  menuPlaying: {
   {id:"background",label:"Background",kind:customBG},
   {id:"album-art",label:"Default Album Art",kind:customCover},
-  {id:"dots",label:"Page Indicator Colors",planned:true},
+  {id:"dots",label:"Page Indicator Colors",kind:customDots},
  },
  menuAppearance: {
   {id:"list-background",label:"List Background",kind:customBackdrop},
@@ -149,7 +149,7 @@ func(s *store) backHome(){
 func(s *store) openCustom(k customKind){s.openCustomWithRescan(k,false)}
 func(s *store) openCustomWithRescan(k customKind,rescan bool){
  s.custom=k;s.customIndex=0;s.customMessage="Centre: select; Back: menu"
- if !customApplicable(k){s.customMessage="Preview only; activation pending"}else if k==customLogo{s.customMessage="Apply; card mount syncs logo"}else if k==customBackdrop{s.customMessage="Requires an installed native theme"}
+ if !customApplicable(k){s.customMessage="Preview only; activation pending"}else if k==customIcons{s.customMessage="Minimal may render icons monochrome"}else if k==customLogo{s.customMessage="Apply; card mount syncs logo"}else if k==customBackdrop{s.customMessage="Requires an installed native theme"}
  if rescan||!s.migrationChecked{
   s.migrationChecked=true
   if e:=migrateLegacyCustom(s.root,rescan);e!=nil{s.customMessage=e.Error()}
@@ -159,7 +159,7 @@ func(s *store) openCustomWithRescan(k customKind,rescan bool){
  s.loadCustomPreview()
 }
 func(s *store) loadCustomPreview(){
- s.customPreview=nil;s.fontCoverage="";if !previewKind(s.custom)||s.customIndex<1||s.customIndex>=len(s.customItems){return}
+ s.customPreview=nil;s.fontCoverage="";if s.custom==customDots&&s.customIndex>=0&&s.customIndex<len(s.customItems){pack,e:=selected(s.root,customIcons);if e!=nil{s.customMessage=e.Error();return};p,e:=selectedDots(s.root,s.customItems[s.customIndex],pack);if e!=nil{s.customMessage=e.Error();return};s.customPreview=dotsPreview(p,ui.rest);if p==nil{s.customMessage="Firmware default colors"};return};if !previewKind(s.custom)||s.customIndex<1||s.customIndex>=len(s.customItems){return}
  b,e:=readCustomAsset(s.root,s.custom,s.customItems[s.customIndex]);if e!=nil{s.customMessage=e.Error();return}
  if fontKind(s.custom){p,e:=makeFontPreview(s.custom,b,ui.rest,ui.ink);if e!=nil{s.customMessage=e.Error();return};s.customPreview=p.image;s.fontCoverage=p.coverage;s.customMessage="Centre: select trusted font";return}
  im,e:=backgroundImage(b);if e!=nil{s.customMessage=e.Error();return}

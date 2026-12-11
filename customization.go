@@ -30,7 +30,7 @@ func initCustom(root string)error{
 }
 func customName(k customKind,n string)bool{
  if !knownCustom(k)||n==""||len(n)>120||strings.HasPrefix(n,".")||strings.ContainsAny(n,"/\\\x00\r\n"){return false}
- if packKind(k){return n!=".."&&!strings.Contains(n,"..")};if k==customLang{return languageNameRE.MatchString(n)};ext:=strings.ToLower(filepath.Ext(n));if k==customFont||k==customCJK{return ext==".ttf"};return ext==".png"||ext==".jpg"||ext==".jpeg"
+ if k==customDots{return dotName(n)};if packKind(k){return n!=".."&&!strings.Contains(n,"..")};if k==customLang{return languageNameRE.MatchString(n)};ext:=strings.ToLower(filepath.Ext(n));if k==customFont||k==customCJK{return ext==".ttf"};return ext==".png"||ext==".jpg"||ext==".jpeg"
 }
 func customRead(path string,limit int)([]byte,error){
  st,e:=os.Lstat(path);if e!=nil{return nil,e};if !st.Mode().IsRegular()||st.Size()<1||st.Size()>int64(limit){return nil,errors.New("Invalid or oversized file")}
@@ -38,7 +38,7 @@ func customRead(path string,limit int)([]byte,error){
 }
 func selected(root string,k customKind)(string,error){
  if !knownCustom(k){return "",errors.New("Unknown customization category")}
- b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){return "",nil};if e!=nil{return "",e}
+ b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){if k==customDots{return dotsFollow,nil};return "",nil};if e!=nil{return "",e}
  n:=strings.TrimRight(string(b),"\r\n");if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
 }
 // Copy the complete compatible legacy library once per rescan, without overwriting.

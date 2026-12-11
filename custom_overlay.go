@@ -24,6 +24,7 @@ func overlayTargets() []overlayTarget {
 }
 func overlayByKey(key string)(overlayTarget,bool){
  for _,t:=range overlayTargets(){if t.key==key{return t,true}}
+ for _,t:=range extraPageTargets(){if t.key==key{return t,true}}
  // Reserved for the pack planner; do not accept paths, or permit a pack
  // to replace a dedicated background, cover, or charging target.
  if strings.HasPrefix(key,"pack-"){
@@ -87,29 +88,36 @@ func(linuxOverlay) unmount(dst string)error{return syscall.Unmount(dst,0)}
 
 func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
  p:=overlayPlan{desired:map[customKind]string{}}
- for _,k:=range []customKind{customFont,customBG,customCover}{
+ for _,k:=range []customKind{customFont,customBG,customCover,customIcons,customDots}{
   n,e:=selected(root,k);if e!=nil{return p,e};p.desired[k]=n
  }
- var font,bg,page []byte
+ var font,bg []byte
  if n:=p.desired[customFont];n!=""{b,e:=readCustomAsset(root,customFont,n);if e!=nil{return p,e};if e=fontData(b);e!=nil{return p,e};font=b}
  if n:=p.desired[customBG];n!=""{
   b,e:=readCustomAsset(root,customBG,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e}
   var out bytes.Buffer;if e=png.Encode(&out,backgroundScale(im,375,288));e!=nil{return p,e};bg=out.Bytes()
-  // The existing root-only patch is idempotent. Never read a foreign layout.
-  if _,e=ops.owned(filepath.Join(tmp,"playing_page.bin"),pageTarget);e!=nil{return p,e}
-  if e=ops.check(pageTarget);e!=nil{return p,e}
-  raw,e:=ops.read(pageTarget,262144);if e!=nil{return p,e}
-  page,e=patchPlayingPage(raw);if e!=nil{return p,e}
  }
- for _,c:=range []overlayChange{{"font.ttf",font},{"np.png",bg},{"playing_page.bin",page}}{if e:=p.add(c.key,c.data);e!=nil{return p,e}}
+ for _,c:=range []overlayChange{{"font.ttf",font},{"np.png",bg}}{if e:=p.add(c.key,c.data);e!=nil{return p,e}}
+ dots,e:=selectedDots(root,p.desired[customDots],p.desired[customIcons]);if e!=nil{return p,e}
+ if e=addPageOverlays(&p,tmp,ops,bg!=nil,dots);e!=nil{return p,e}
+ if n:=p.desired[customIcons];n!=""{
+  icons,e:=packAssets(root,customIcons,n);if e!=nil{return p,e}
+  for _,a:=range icons{
+   if reservedImage(a.name){continue}
+   dst:=filepath.Join(coverTargetDir,a.name)
+   if _,e=ops.owned(filepath.Join(tmp,"pack-"+a.name),dst);e!=nil{return p,e}
+   if e=validateIconTarget(a,ops);e!=nil{return p,e}
+  }
+  if e=addPackOverlays(&p,icons,nil);e!=nil{return p,e}
+ }
+ if e=stalePackOverlays(tmp,&p);e!=nil{return p,e}
  var covers [][]byte
  if n:=p.desired[customCover];n!=""{b,e:=readCustomAsset(root,customCover,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e};covers,e=coverImages(im);if e!=nil{return p,e}}
  for i,c:=range coverSizes{var data []byte;if covers!=nil{data=covers[i]};if e:=p.add("cover-"+c.name+".png",data);e!=nil{return p,e}}
  return p,nil
 }
 
-// Pack planning is shared infrastructure; the UI does not activate packs
-// until the full firmware-specific validation and layout pipeline is ready.
+// Dedicated asset destinations take priority over general icon packs.
 func addPackOverlays(p *overlayPlan,icons,charging []packAsset)error{
  for _,a:=range icons{if reservedImage(a.name){continue};if e:=p.add("pack-"+a.name,a.data);e!=nil{return e}}
  for _,a:=range charging{if e:=p.add("charge-"+a.name,a.data);e!=nil{return e}}
@@ -207,7 +215,12 @@ func executeOverlay(tmp string,p overlayPlan,ops overlayOps)error{
    if e=ops.mount(src,t.dst);e!=nil{return fail(fmt.Errorf("apply %s: %w",v.Key,e))}
   }
  }
- return finishJournal(dir)
+ if e:=finishJournal(dir);e!=nil{return e}
+ // Detached sources no longer have rollback value. Clean them only after
+ // the journal commit, and only for explicitly planned stock restores.
+ for _,v:=range j.Entries{if !v.WantMounted{_ = os.Remove(filepath.Join(tmp,v.Key))}}
+ for _,c:=range p.changes{if c.data==nil{t,_:=overlayByKey(c.key);if on,e:=ops.owned(filepath.Join(tmp,c.key),t.dst);e==nil&&!on{_ = os.Remove(filepath.Join(tmp,c.key))}}}
+ return nil
 }
 
 // Discover old registered pack sources for a future pack replacement or reset.
@@ -218,4 +231,41 @@ func stalePackOverlays(tmp string,p *overlayPlan)error{
  var names []string
  for _,v:=range entries{n:=v.Name();if present[n]||(!strings.HasPrefix(n,"pack-")&&!strings.HasPrefix(n,"charge-"))||!v.Type().IsRegular(){continue};if _,ok:=overlayByKey(n);ok{names=append(names,n)}}
  sort.Strings(names);for _,n:=range names{if e=p.add(n,nil);e!=nil{return e}};return nil
+}
+
+// Known firmware geometry sets use these alternate files, not arbitrary paths.
+func extraPageTargets()[]overlayTarget{
+ var out []overlayTarget
+ for _,n:=range []string{"playing_page_stock.bin","classic-light_playing_page.bin","classic-light-text_playing_page.bin","compact_playing_page.bin"}{out=append(out,overlayTarget{n,filepath.Join(filepath.Dir(pageTarget),n),262144})}
+ return out
+}
+func addPageOverlays(p *overlayPlan,tmp string,ops overlayOps,background bool,dots *dotPair)error{
+ targets:=append([]overlayTarget{{"playing_page.bin",pageTarget,262144}},extraPageTargets()...)
+ for i,t:=range targets{
+  // Legacy background support uses iPod layouts; centred receives dots only.
+  bg:=background&&t.key!="playing_page_stock.bin"
+  on,e:=ops.owned(filepath.Join(tmp,t.key),t.dst);if e!=nil{return e}
+  if !bg&&dots==nil{if e=p.add(t.key,nil);e!=nil{return e};continue}
+  if e=ops.check(t.dst);e!=nil{
+   if i!=0&&!on&&os.IsNotExist(e){continue};return e
+  }
+  baseline:=filepath.Join(tmp,"original-"+t.key)
+  var raw []byte
+  if on{
+   raw,e=customRead(baseline,t.limit)
+   if os.IsNotExist(e){
+    if dots!=nil{return errors.New("Restore old Now Playing background to Stock and apply before changing page colors")}
+    // A pre-M5 background mount may be reused unchanged in background-only mode.
+    raw,e=ops.read(t.dst,t.limit)
+   }
+  }else{
+   raw,e=ops.read(t.dst,t.limit)
+   if e==nil{e=atomicFile(baseline,raw)}
+  }
+  if e!=nil{return e}
+  if dots!=nil{raw,e=patchPageDots(raw,*dots);if e!=nil{return fmt.Errorf("%s: %w",t.key,e)}}
+  if bg{raw,e=patchPlayingPage(raw);if e!=nil{return e}}
+  if e=p.add(t.key,raw);e!=nil{return e}
+ }
+ return nil
 }

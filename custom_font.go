@@ -15,7 +15,7 @@ import (
 const cjkFontLimit=16*1024*1024
 func customAssetLimit(k customKind)int{if k==customCJK{return cjkFontLimit};return assetLimit}
 func fontKind(k customKind)bool{return assetSpecs[k].class==classFont}
-func previewKind(k customKind)bool{return imageKind(k)||fontKind(k)}
+func previewKind(k customKind)bool{return imageKind(k)||fontKind(k)||k==customDots}
 // Validate firmware's TrueType contract before using the Go parser.
 // Trusted fonts only: this is not proof that every glyph is safe for stb.
 func validatedFont(k customKind,b []byte)(*sfnt.Font,error){

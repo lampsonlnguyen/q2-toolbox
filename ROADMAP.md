@@ -93,7 +93,7 @@ Status refers to implementation on Go main, not physical-device acceptance.
 - [ ] Wire icon/charging and persistent override features to the shared engine after firmware-specific checks.
 - [x] Implement reusable persistent-file backup/restore primitive with original bytes/mode/absence, verified receipts and interrupted-write reconciliation; refuse external changes. SD removal alone does not restore persistent /mnt/data changes.
 - [ ] Connect that primitive to feature-specific firmware operations and verify on hardware.
-- [ ] Share one layout patching pipeline between Now Playing background and page indicator colors; avoid mounting the same layout twice, preserve children/translations and reject unknown layouts.
+- [x] Share one layout patching pipeline between Now Playing background and page indicator colors; use original layout snapshots and reject unknown widget structures.
 - [x] Add pack planning with reserved background/cover/charging destinations, duplicate-target rejection and capacity for 512 icon assets alongside dedicated targets.
 - [ ] Validate the full pack lifecycle and memory/cleanup on the Q2; integrate the planner with actual icon/charging apply operations.
 - [x] Reuse one Go executable for the app and internal apply mode. Keep Wi-Fi downloads separate from privileged takeover work. No new firmware changes in this phase.
@@ -109,13 +109,16 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 **M4 source progress:** static boot logo selection publishes the native card source and restores its prior contents or absence; firmware performs the internal synchronization at card mount. Native list backdrop activation updates only an already-selected installed theme's card file and internal picture copy, with content ownership receipts and theme scoping. No configuration or firmware modifications. A native theme must already be selected; creating/selecting a new theme and native Now Playing background integration remain deferred. Card and internal commits are separate; failed operations remain pending. **Verified:** [`e509c54`](https://github.com/lampsonlnguyen/q2-toolbox/commit/e509c54c725c5126d2b12d25cf4a98e62197375a) passed [Go race tests, MIPS cross-build, ZIP and ELF checks](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48703425951). Host tests cover logo/backdrop apply and restore, native Minimal/Modern/Compact theme bases, external changes and interrupted card receipts. Physical synchronization and rendering remain unverified. Next implementation milestone: M5 — icon packs and page indicator colors.
 
+**M5 source progress:** icon packs and independent page-indicator colors are wired into the transactional Go overlay engine. Known Now Playing layouts are parsed as AWTK widget trees for scoped dot edits; original layout snapshots allow independent background/dot restoration. Existing pre-M5 background overlays without snapshots must first be restored to Stock before applying custom dots. Native Now Playing theme-picture migration remains outstanding. CI and physical device verification are separate.
+
 ### Now Playing and Appearance
 - [ ] Prefer supported native theme mechanism for playing.png (up to 375×294) and backdrop.png (375×320), RGB PNG <=131072 bytes; avoid parallel native/legacy background engines. Retain legacy fallback only when necessary, with explicit ownership and compatibility detection.
 - [x] Implement native list backdrop apply/restore for an already-selected installed theme; preserve active theme and unrelated assets without changing THEME_ID or theme rules.
 - [ ] Validate native backdrop on physical Q2 and test theme-switch/recovery behavior.
 - [ ] Generate and verify all seven stock cover targets: play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels.
-- [ ] Implement page indicator color selection and legacy two-line #RRGGBB dots.txt import. Patch only verified slide_indicator1 fields; combine with background changes in one layout.
-- [ ] Apply icon packs to matching allowlisted PNG/GIF targets. Verify Minimal monochrome, Modern/Compact color, white active quick-settings glyphs and 375×30 bar.png constraints. Check full GIF structure and total memory, not only the first frame.
+- [x] Implement independent page indicator presets, Stock, Follow Icon Pack and imported dots.txt choices. Patch only named slide_indicator1 style fields, preserve alpha, combine with background changes in one layout.
+- [x] Apply icon packs to matching PNG/GIF targets using shared overlays, target format/dimension checks, full bounded GIF decoding, white active quick-settings glyph checks and 375×30 bar.png constraint. Restore stale owned overlays and clean detached sources.
+- [ ] Verify Minimal monochrome and Modern/Compact color, actual hardware mount capacity and all Now Playing geometry variants.
 - [ ] Validate Minimal, Modern and Compact, light mode, rounded corners and both Now Playing layouts.
 
 ### Startup Screen

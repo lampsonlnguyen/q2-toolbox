@@ -19,7 +19,7 @@ func(m *mockOverlay)owned(src,dst string)(bool,error){
  if m.foreign[dst]{return false,errors.New("foreign")}
  if p:=m.mounted[dst];p!=""{if p!=src{return false,errors.New("wrong source")};return true,nil};return false,nil
 }
-func(m *mockOverlay)check(dst string)error{if _,ok:=m.stock[dst];!ok{return errors.New("missing target")};return nil}
+func(m *mockOverlay)check(dst string)error{if _,ok:=m.stock[dst];!ok{return os.ErrNotExist};return nil}
 func(m *mockOverlay)read(dst string,limit int)([]byte,error){if p:=m.mounted[dst];p!=""{return customRead(p,limit)};return m.stock[dst],nil}
 func(m *mockOverlay)mount(src,dst string)error{
  m.mutations++

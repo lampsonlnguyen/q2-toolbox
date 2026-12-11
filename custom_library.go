@@ -34,6 +34,7 @@ func readCustomAsset(root string,k customKind,n string)([]byte,error){
  path,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};return customRead(path,customAssetLimit(k))
 }
 func listCustomAssets(root string,k customKind)[]string{
+ if k==customDots{return dotItems(root)}
  out:=[]string{""};if !knownCustom(k){return out}
  seen:=map[string]bool{}
  for _,kind:=range sharedKinds(k){
