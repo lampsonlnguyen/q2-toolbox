@@ -32,16 +32,24 @@ func prepareCJK(root,dataDir string)(cjkPlan,error){
  // No selection marker: do not touch firmware's fallback.
  if _,e:=os.Lstat(selectionPath(root,customCJK));os.IsNotExist(e){return p,nil}else if e!=nil{return p,e}
  n,e:=selected(root,customCJK);if e!=nil{return p,e};p.selected=true;p.name=n
- if n==""{return p,nil}
- b,e:=readCustomAsset(root,customCJK,n);if e!=nil{return p,e}
- if e=validateFontBytes(customCJK,b);e!=nil{return p,e}
- if e=checkCJKLanguagePacks(root,b);e!=nil{return p,e}
- old,_,e:=readPersistent(filepath.Join(dataDir,cjkPersistentName),cjkFontLimit);if e!=nil{return p,e}
- if bytes.Equal(old,b){p.data=b;return p,nil}
- var fs syscall.Statfs_t;if e=syscall.Statfs(dataDir,&fs);e!=nil{return p,e}
- reserve:=uint64(16<<20)+uint64(len(b))+uint64(len(old))*2+65536
+ var b []byte
+ if n!=""{
+  b,e=readCustomAsset(root,customCJK,n);if e!=nil{return p,e}
+  if e=validateFontBytes(customCJK,b);e!=nil{return p,e}
+  if e=checkCJKLanguagePacks(root,b);e!=nil{return p,e}
+ }
+ old,actual,e:=readPersistent(filepath.Join(dataDir,cjkPersistentName),cjkFontLimit);if e!=nil{return p,e}
  receipt:=filepath.Join(dataDir,".q2-toolbox-backups",cjkPersistentName+".json")
- if st,e:=os.Lstat(receipt);e==nil{if !st.Mode().IsRegular(){return p,errors.New("Unsafe CJK receipt")};if uint64(st.Size())>uint64(len(old))*2{reserve+=uint64(st.Size())}}else if !os.IsNotExist(e){return p,e}
+ prior,e:=loadReceipt(receipt,cjkFontLimit);hasReceipt:=e==nil
+ if e!=nil&&!os.IsNotExist(e){return p,e}
+ if hasReceipt&&actual!=prior.Current&&(prior.Pending==nil||actual!=*prior.Pending){return p,errors.New("CJK font changed outside Toolbox")}
+ if n==""&&!hasReceipt{return p,nil}
+ if n!=""&&actual==versionFor(b,0644){p.data=b;return p,nil}
+ // The original can be larger than the currently installed font.
+ backupBytes:=len(old);if hasReceipt{backupBytes=len(prior.OriginalBytes)}
+ writeBytes:=len(b);if n==""&&hasReceipt{writeBytes=backupBytes}
+ var fs syscall.Statfs_t;if e=syscall.Statfs(dataDir,&fs);e!=nil{return p,e}
+ reserve:=uint64(16<<20)+uint64(writeBytes)+uint64(backupBytes)*2+65536
  if uint64(fs.Bavail)*uint64(fs.Bsize)<reserve{return p,errors.New("Not enough internal storage for CJK font and backup")}
  p.data=b;return p,nil
 }
