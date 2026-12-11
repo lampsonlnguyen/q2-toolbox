@@ -109,4 +109,10 @@ func TestHomeStatesAndReview(t *testing.T){
  y:=reviewChoices(len(pendingKinds(root,readCustomStatus(root))))+38+5;s.handle(event{kind:'t',act:'d',x:100,y:y},&wheelMotion{});s.handle(event{kind:'t',act:'u',x:100,y:y},&wheelMotion{})
  if s.menuExitPrompt||s.homeMessage!=applyHelperMessage{t.Fatal("touch Apply",s.menuExitPrompt,s.homeMessage)}
  if w:=sans14.width(applyHelperMessage);w>viewW-36-15-12{t.Fatal("helper message too wide for the strip",w)}
+ // An apply that ended applied set all it was asked for, a Stock logo too, which LastApplied skips.
+ done:=customizationStatus{Phase:"applied",Desired:map[customKind]string{customFont:"Inter.ttf",fontSizeKey:"large"},LastApplied:map[customKind]string{customLogo:"old.png"}}
+ if ks:=pendingKinds(root,done);len(ks)!=0{t.Fatal("pending after an apply",ks)}
+ // Without the pending marker no row has a dot.
+ orange:=func(dirty bool)(n int){s.customDirty,s.menuExitPrompt=dirty,false;im:=image.NewRGBA(image.Rect(0,0,viewW,viewH));s.drawHome(im);for i:=0;i<len(im.Pix);i+=4{if im.Pix[i]==tool.R&&im.Pix[i+1]==tool.G&&im.Pix[i+2]==tool.B{n++}};return n}
+ if orange(true)==0||orange(false)!=0{t.Fatal("dots follow the pending marker")}
 }

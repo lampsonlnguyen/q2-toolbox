@@ -14,14 +14,18 @@ import (
 )
 
 func applyWithScreen(root string) int {
-	initLanguage(configFile)
-	var lines []string
-	for _, k := range pendingKinds(root, readCustomStatus(root)) {
-		title, v := pendingLabel(root, k)
-		lines = append(lines, title+"  "+v)
+	var ks []customKind
+	if customPending(root) {
+		ks = pendingKinds(root, readCustomStatus(root))
 	}
+	var lines []string
 	var scr *framebuffer
-	if len(lines) > 0 { // a Boot to run that only reapplies paints nothing and waits for nothing
+	if len(ks) > 0 { // a Boot to run that only reapplies paints nothing and waits for nothing
+		initLanguage(configFile)
+		for _, k := range ks {
+			title, v := pendingLabel(root, k)
+			lines = append(lines, title+"  "+v)
+		}
 		var e error
 		if scr, e = openFramebuffer("/dev/fb0"); e != nil {
 			log.Print(e)

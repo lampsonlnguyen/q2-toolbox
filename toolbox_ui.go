@@ -70,18 +70,20 @@ func(s *store) menuClamp(i int){s.homeIndex=min(max(i,0),max(0,len(s.menuRows())
 const toolboxRow=38
 func(s *store) drawHome(im *image.RGBA){
  st:=readCustomStatus(s.root);if s.menuExitPrompt{s.drawReview(im,st);return}
+ // The pending marker decides whether anything is pending; the status says which.
+ var ks []customKind;if s.customDirty{ks=pendingKinds(s.root,st)}
  titleBar(im,tr(s.menuTitle()))
  rows:=s.menuRows();s.menuClamp(s.homeIndex);start:=s.homeIndex/6*6
  for i:=start;i<len(rows)&&i<start+6;i++{
   row:=rows[i];y:=barHeight()+12+(i-start)*toolboxRow;ink,quiet:=ui.ink,ui.quiet
   if i==s.homeIndex{chosenRow(im,y,toolboxRow);ink,quiet=ui.pickInk,ui.pickInk}
-  rowFace().text(im,rowX(),y,190,toolboxRow,alignLeft,tr(row.label),ink)
-  state,pending:=s.rowState(row,st);sans14.text(im,312,y,110,toolboxRow,alignRight,state,quiet)
-  if pending{pendingDot(im,312-sans14.width(state)-13,y+toolboxRow/2)}
+  state,pending:=s.rowState(row,st);vw:=fitWidth(sans14,state,110);lw:=295;if state!=""{lw=312-rowX()-vw-24}
+  rowFace().text(im,rowX(),y,lw,toolboxRow,alignLeft,tr(row.label),ink);sans14.text(im,312,y,110,toolboxRow,alignRight,state,quiet)
+  if pending&&s.customDirty{pendingDot(im,312-vw-13,y+toolboxRow/2)}
   if !row.planned&&row.action!="apply"{chevron(im,y+toolboxRow/2,i==s.homeIndex,ink)}
  }
  scrollbar(im,barHeight()+14,6*toolboxRow-4,s.homeIndex,6,len(rows))
- n:=len(pendingKinds(s.root,st));msg:=s.homeMessage
+ n:=len(ks);msg:=s.homeMessage
  if msg==""{
   switch{case s.customDirty&&st.Phase=="failed":msg="Last apply failed · Back to retry";case n==1:msg="1 change to apply · Back to review";case n>1:msg=fmt.Sprint(n," changes to apply · Back to review");default:msg="Customize your Q2"}
   if len(rows)>0{row:=rows[s.homeIndex];if row.planned{msg="Not available yet"}else if row.kind!=""&&!customApplicable(row.kind){msg="Preview only; activation pending"}}
@@ -90,9 +92,9 @@ func(s *store) drawHome(im *image.RGBA){
 }
 // entryState is a picker row's value, whether it is off stock, and whether an apply would change it.
 func(s *store) entryState(r menuEntry,st customizationStatus)(v string,set,pending,ok bool){
- if r.action=="font-size"{id,e:=selectedFontScale(s.root);if e!=nil{return};return fontScaleLabel(id),id!="",id!=st.LastApplied[fontSizeKey],true}
+ if r.action=="font-size"{id,e:=selectedFontScale(s.root);if e!=nil{return};return fontScaleLabel(id),id!="",id!=appliedAs(st)[fontSizeKey],true}
  if r.kind==""{return};n,e:=selected(s.root,r.kind);if e!=nil{return}
- return shortName(n),n!="",customApplicable(r.kind)&&n!=st.LastApplied[r.kind],true
+ return shortName(n),n!="",customApplicable(r.kind)&&n!=appliedAs(st)[r.kind],true
 }
 // rowState is what a row is set to, a submenu's from its rows, and whether an apply would change it.
 func(s *store) rowState(r menuEntry,st customizationStatus)(string,bool){
@@ -106,6 +108,8 @@ func pendingLabel(root string,k customKind)(string,string){
  if k==fontSizeKey{id,_:=selectedFontScale(root);return tr("Font Size"),fontScaleLabel(id)}
  n,_:=selected(root,k);return tr(customTitle(k)),shortName(n)
 }
+// fitWidth is s's width as text draws it in w, cut short with an ellipsis.
+func fitWidth(f *face,s string,w int)int{_,_,n:=f.shape(s,w);return n}
 func shortName(n string)string{if n==""{return "Stock"};return strings.TrimSuffix(n,filepath.Ext(n))}
 // reviewChoices is where the review page's two rows start, after its n changes.
 func reviewChoices(n int)int{
@@ -121,8 +125,8 @@ func(s *store) drawReview(im *image.RGBA,st customizationStatus){
  for i,k:=range ks{
   if i==3{sans14.text(im,rowX(),y,300,22,alignLeft,fmt.Sprint("and ",len(ks)-3," more"),ui.quiet);break}
   title,v:=pendingLabel(s.root,k)
-  rowFace().text(im,rowX(),y,200,34,alignLeft,title,ui.ink)
-  sans14.text(im,viewW-18,y,130,34,alignRight,v,ui.quiet);pendingDot(im,viewW-18-sans14.width(v)-13,y+17);y+=34
+  vw:=fitWidth(sans14,v,130);rowFace().text(im,rowX(),y,viewW-18-rowX()-vw-24,34,alignLeft,title,ui.ink)
+  sans14.text(im,viewW-18,y,130,34,alignRight,v,ui.quiet);pendingDot(im,viewW-18-vw-13,y+17);y+=34
  }
  top:=reviewChoices(len(ks));rect(im,0,top-8,viewW,1,ui.rest)
  for i,label:=range []string{"Keep Pending","Apply"}{
