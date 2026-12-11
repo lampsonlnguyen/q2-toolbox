@@ -1,0 +1,216 @@
+package main
+
+import (
+ "bytes"
+ "crypto/sha256"
+ "encoding/json"
+ "errors"
+ "fmt"
+ "image/png"
+ "os"
+ "path/filepath"
+ "sort"
+ "strings"
+ "syscall"
+)
+
+// Only registered destinations can be touched. The source basename is derived
+// from the target, never from a journal path supplied by the card.
+type overlayTarget struct { key, dst string; limit int }
+func overlayTargets() []overlayTarget {
+ out:=[]overlayTarget{{"font.ttf",fontTarget,assetLimit},{"np.png",bgTarget,4*1024*1024},{"playing_page.bin",pageTarget,262144}}
+ for _,c:=range coverSizes {out=append(out,overlayTarget{"cover-"+c.name+".png",filepath.Join(coverTargetDir,c.name+".png"),1024*1024})}
+ return out
+}
+func overlayByKey(key string)(overlayTarget,bool){
+ for _,t:=range overlayTargets(){if t.key==key{return t,true}}
+ // Reserved for the pack planner; do not accept paths, or permit a pack
+ // to replace a dedicated background, cover, or charging target.
+ if strings.HasPrefix(key,"pack-"){
+  n:=strings.TrimPrefix(key,"pack-")
+  if len(n)<=120&&assetNameRE.MatchString(n)&&!reservedImage(n){return overlayTarget{key,filepath.Join(coverTargetDir,n),1024*1024},true}
+ }
+ if strings.HasPrefix(key,"charge-"){
+  n:=strings.TrimPrefix(key,"charge-")
+  for i:=1;i<=12;i++{if n==fmt.Sprintf("big_charge%d.png",i){return overlayTarget{key,filepath.Join(coverTargetDir,n),1024*1024},true}}
+ }
+ return overlayTarget{},false
+}
+func reservedImage(n string)bool{
+ if n==filepath.Base(bgTarget){return true}
+ for _,c:=range coverSizes{if n==c.name+".png"{return true}}
+ for i:=1;i<=12;i++{if n==fmt.Sprintf("big_charge%d.png",i){return true}}
+ return false
+}
+type overlayChange struct { key string; data []byte }
+type overlayPlan struct { changes []overlayChange; desired map[customKind]string }
+func (p *overlayPlan) add(key string,data []byte)error{
+ t,ok:=overlayByKey(key);if !ok{return fmt.Errorf("unregistered overlay %s",key)}
+ if data!=nil&&(len(data)==0||len(data)>t.limit){return fmt.Errorf("invalid overlay size: %s",key)}
+ if len(p.changes)>=524{return errors.New("overlay limit exceeded")}
+ for _,c:=range p.changes{old,_:=overlayByKey(c.key);if old.dst==t.dst{return fmt.Errorf("duplicate overlay target: %s",t.dst)}}
+ p.changes=append(p.changes,overlayChange{key,data});return nil
+}
+// Backend is injectable: host tests exercise the real journal and staging
+// without privileged mounts. Real paths remain fixed in the production backend.
+type overlayOps interface {
+ owned(src,dst string)(bool,error)
+ check(dst string)error
+ read(dst string,limit int)([]byte,error)
+ mount(src,dst string)error
+ unmount(dst string)error
+}
+type linuxOverlay struct{}
+func(linuxOverlay) owned(src,dst string)(bool,error){
+ b,e:=os.ReadFile("/proc/self/mountinfo");if e!=nil{return false,e}
+ count:=0
+ for _,l:=range strings.Split(string(b),"\n"){f:=strings.Fields(l);if len(f)>5&&f[4]==dst{count++}}
+ if count==0{return false,nil}
+ if count!=1{return false,fmt.Errorf("stacked or foreign mount: %s",dst)}
+ a,e:=os.Lstat(src);if e!=nil||!a.Mode().IsRegular(){return false,fmt.Errorf("foreign mount: %s",dst)}
+ z,e:=os.Lstat(dst);if e!=nil||!z.Mode().IsRegular()||!os.SameFile(a,z){return false,fmt.Errorf("foreign mount: %s",dst)}
+ return true,nil
+}
+func(linuxOverlay) check(dst string)error{
+ // Refuse symlink components, including the destination's parent directories.
+ for p:=dst;p!="/"&&p!=".";p=filepath.Dir(p){
+  st,e:=os.Lstat(p);if e!=nil{return e}
+  if p==dst{if !st.Mode().IsRegular(){return fmt.Errorf("not a regular target: %s",dst)}}else if !st.IsDir(){return fmt.Errorf("unsafe target parent: %s",p)}
+ }
+ return nil
+}
+func(linuxOverlay) read(dst string,limit int)([]byte,error){return customRead(dst,limit)}
+func(linuxOverlay) mount(src,dst string)error{return syscall.Mount(src,dst,"",syscall.MS_BIND,"")}
+func(linuxOverlay) unmount(dst string)error{return syscall.Unmount(dst,0)}
+
+func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
+ p:=overlayPlan{desired:map[customKind]string{}}
+ for _,k:=range []customKind{customFont,customBG,customCover}{
+  n,e:=selected(root,k);if e!=nil{return p,e};p.desired[k]=n
+ }
+ var font,bg,page []byte
+ if n:=p.desired[customFont];n!=""{b,e:=readCustomAsset(root,customFont,n);if e!=nil{return p,e};if e=fontData(b);e!=nil{return p,e};font=b}
+ if n:=p.desired[customBG];n!=""{
+  b,e:=readCustomAsset(root,customBG,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e}
+  var out bytes.Buffer;if e=png.Encode(&out,backgroundScale(im,375,288));e!=nil{return p,e};bg=out.Bytes()
+  // The existing root-only patch is idempotent. Never read a foreign layout.
+  if _,e=ops.owned(filepath.Join(tmp,"playing_page.bin"),pageTarget);e!=nil{return p,e}
+  if e=ops.check(pageTarget);e!=nil{return p,e}
+  raw,e:=ops.read(pageTarget,262144);if e!=nil{return p,e}
+  page,e=patchPlayingPage(raw);if e!=nil{return p,e}
+ }
+ for _,c:=range []overlayChange{{"font.ttf",font},{"np.png",bg},{"playing_page.bin",page}}{if e:=p.add(c.key,c.data);e!=nil{return p,e}}
+ var covers [][]byte
+ if n:=p.desired[customCover];n!=""{b,e:=readCustomAsset(root,customCover,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e};covers,e=coverImages(im);if e!=nil{return p,e}}
+ for i,c:=range coverSizes{var data []byte;if covers!=nil{data=covers[i]};if e:=p.add("cover-"+c.name+".png",data);e!=nil{return p,e}}
+ return p,nil
+}
+
+// Pack planning is shared infrastructure; the UI does not activate packs
+// until the full firmware-specific validation and layout pipeline is ready.
+func addPackOverlays(p *overlayPlan,icons,charging []packAsset)error{
+ for _,a:=range icons{if reservedImage(a.name){continue};if e:=p.add("pack-"+a.name,a.data);e!=nil{return e}}
+ for _,a:=range charging{if e:=p.add("charge-"+a.name,a.data);e!=nil{return e}}
+ return nil
+}
+
+type overlayJournalEntry struct{ Key string; WasMounted, WantMounted bool; OldHash, NewHash string }
+type overlayJournal struct { Version int; Entries []overlayJournalEntry }
+func digestBytes(b []byte)string{return fmt.Sprintf("%x",sha256.Sum256(b))}
+func journalDir(tmp string)string{return filepath.Join(tmp,"transaction")}
+func readJournal(tmp string)(overlayJournal,error){
+ var j overlayJournal
+ b,e:=customRead(filepath.Join(journalDir(tmp),"plan.json"),128*1024);if e!=nil{return j,e}
+ if e=json.Unmarshal(b,&j);e!=nil{return j,e};if j.Version!=1||len(j.Entries)>524{return j,errors.New("invalid overlay journal")}
+ seen:=map[string]bool{}
+ for _,v:=range j.Entries{
+  t,ok:=overlayByKey(v.Key);if !ok||seen[t.dst]||(!v.WasMounted&&!v.WantMounted)||v.WasMounted!=digestRE.MatchString(v.OldHash)||v.WantMounted!=digestRE.MatchString(v.NewHash){return j,errors.New("invalid journal entry")}
+  seen[t.dst]=true
+ }
+ return j,nil
+}
+// The transaction directory is RAM-only. An interrupted process leaves its
+// journal and previous bytes available for the next takeover invocation.
+func recoverOverlay(tmp string,ops overlayOps)error{
+ dir:=journalDir(tmp)
+ st,e:=os.Lstat(dir);if os.IsNotExist(e){return nil};if e!=nil{return e};if !st.IsDir(){return errors.New("unsafe transaction directory")}
+ j,e:=readJournal(tmp)
+ if os.IsNotExist(e){return os.RemoveAll(dir)} // no mutation before journal publication
+ if e!=nil{return e}
+ // Check every target and backup before doing any rollback writes.
+ for _,v:=range j.Entries{
+  t,_:=overlayByKey(v.Key);src:=filepath.Join(tmp,v.Key)
+  if _,e=ops.owned(src,t.dst);e!=nil{return e}
+  if e=ops.check(t.dst);e!=nil{return e}
+  if v.WasMounted{b,e:=customRead(filepath.Join(dir,"old-"+v.Key),t.limit);if e!=nil||digestBytes(b)!=v.OldHash{return fmt.Errorf("invalid rollback backup: %s",v.Key)}}
+ }
+ var failures []error
+ for i:=len(j.Entries)-1;i>=0;i--{
+  v:=j.Entries[i];t,_:=overlayByKey(v.Key);src:=filepath.Join(tmp,v.Key)
+  mounted,e:=ops.owned(src,t.dst)
+  if e==nil&&mounted{e=ops.unmount(t.dst)}
+  if e==nil&&v.WasMounted{
+   b,err:=customRead(filepath.Join(dir,"old-"+v.Key),t.limit);e=err
+   if e==nil{e=atomicFile(src,b)};if e==nil{e=ops.mount(src,t.dst)}
+  }
+  if e!=nil{failures=append(failures,fmt.Errorf("restore %s: %w",v.Key,e))}
+ }
+ if e=errors.Join(failures...);e!=nil{return e}
+ return finishJournal(dir)
+}
+func finishJournal(dir string)error{
+ // Removing the journal is the commit point. A later process can discard
+ // remaining staged files, but must not roll back a completed transaction.
+ if e:=os.Remove(filepath.Join(dir,"plan.json"));e!=nil{return e}
+ return os.RemoveAll(dir)
+}
+func executeOverlay(tmp string,p overlayPlan,ops overlayOps)error{
+ if e:=recoverOverlay(tmp,ops);e!=nil{return fmt.Errorf("recover overlay: %w",e)}
+ dir:=journalDir(tmp);if e:=os.Mkdir(dir,0700);e!=nil{return e}
+ published:=false
+ defer func(){if !published{_ = os.RemoveAll(dir)}}()
+ j:=overlayJournal{Version:1}
+ seen:=map[string]bool{}
+ for _,c:=range p.changes{
+  t,ok:=overlayByKey(c.key);if !ok||seen[t.dst]||len(p.changes)>524||len(c.data)>t.limit||(c.data!=nil&&len(c.data)==0){return errors.New("invalid overlay plan")}
+  seen[t.dst]=true
+  src:=filepath.Join(tmp,c.key)
+  on,e:=ops.owned(src,t.dst);if e!=nil{return e}
+  if !on&&c.data==nil{continue}
+  if e=ops.check(t.dst);e!=nil{return e}
+  v:=overlayJournalEntry{Key:c.key,WasMounted:on,WantMounted:c.data!=nil}
+  if on{b,e:=customRead(src,t.limit);if e!=nil{return e};v.OldHash=digestBytes(b);if e=atomicFile(filepath.Join(dir,"old-"+c.key),b);e!=nil{return e}}
+  if c.data!=nil{v.NewHash=digestBytes(c.data);if e=atomicFile(filepath.Join(dir,"new-"+c.key),c.data);e!=nil{return e}}
+  j.Entries=append(j.Entries,v)
+ }
+ if len(j.Entries)==0{return nil}
+ // Validate staged contents and ownership again before the first mutation.
+ for _,v:=range j.Entries{
+  t,_:=overlayByKey(v.Key);src:=filepath.Join(tmp,v.Key);on,e:=ops.owned(src,t.dst);if e!=nil{return e};if on!=v.WasMounted{return errors.New("mount changed during staging")}
+  if e=ops.check(t.dst);e!=nil{return e}
+  if v.WantMounted{b,e:=customRead(filepath.Join(dir,"new-"+v.Key),t.limit);if e!=nil||digestBytes(b)!=v.NewHash{return errors.New("staged asset changed")}}
+ }
+ data,e:=json.Marshal(j);if e!=nil{return e};if e=atomicFile(filepath.Join(dir,"plan.json"),data);e!=nil{return e};published=true
+ fail:=func(err error)error{return errors.Join(err,recoverOverlay(tmp,ops))}
+ for _,v:=range j.Entries{
+  t,_:=overlayByKey(v.Key);src:=filepath.Join(tmp,v.Key)
+  on,e:=ops.owned(src,t.dst);if e!=nil{return fail(e)};if on!=v.WasMounted{return fail(errors.New("mount changed during apply"))}
+  if on{if e=ops.unmount(t.dst);e!=nil{return fail(e)}}
+  if v.WantMounted{
+   // A rename never modifies the inode of a currently mounted asset.
+   if e=os.Rename(filepath.Join(dir,"new-"+v.Key),src);e!=nil{return fail(e)}
+   if e=ops.mount(src,t.dst);e!=nil{return fail(fmt.Errorf("apply %s: %w",v.Key,e))}
+  }
+ }
+ return finishJournal(dir)
+}
+
+// Discover old registered pack sources for a future pack replacement or reset.
+// Return only valid names; ownership is checked by the transaction backend.
+func stalePackOverlays(tmp string,p *overlayPlan)error{
+ entries,e:=os.ReadDir(tmp);if e!=nil{return e}
+ present:=map[string]bool{};for _,c:=range p.changes{present[c.key]=true}
+ var names []string
+ for _,v:=range entries{n:=v.Name();if present[n]||(!strings.HasPrefix(n,"pack-")&&!strings.HasPrefix(n,"charge-"))||!v.Type().IsRegular(){continue};if _,ok:=overlayByKey(n);ok{names=append(names,n)}}
+ sort.Strings(names);for _,n:=range names{if e=p.add(n,nil);e!=nil{return e}};return nil
+}

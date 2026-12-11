@@ -99,7 +99,7 @@ func(s *store) drawHome(im *image.RGBA){
  }
  msg:=s.homeMessage
  if msg==""{
-  msg="Customize your Q2";if s.customDirty{msg="Pending changes in Settings"}
+  msg="Customize your Q2";if s.customDirty{msg="Pending changes in Settings";if readCustomStatus(s.root).Phase=="failed"{msg="Apply failed; retry in Settings"}}
   if len(rows)>0{row:=rows[s.homeIndex];if row.planned{msg="Not available yet"}else if row.kind!=""{
    if !customApplicable(row.kind){msg="Preview only; activation pending"}else if n,e:=selected(s.root,row.kind);e==nil{if n==""{n="Stock"};msg="Selected: "+n}
   }}

@@ -9,12 +9,10 @@ import (
  "fmt"
  "image"
  _ "image/jpeg"
- "image/png"
  "io"
  "os"
  "path/filepath"
  "strings"
- "syscall"
 )
 const (
  fontTarget="/release/assets/default/raw/fonts/default.ttf"
@@ -108,31 +106,4 @@ func patchPlayingPage(b []byte)([]byte,error){
  if i>=len(b){return nil,errors.New("Missing layout terminator")}
  for j,k:=range bgKeys{val:="menu_coverflowdown";if j%2==1{val="scale"};out=append(out,[]byte(k+"\x00"+val+"\x00")...)}
  return append(out,b[i:]...),nil
-}
-func ownedMount(src,dst string)(bool,error){
- b,e:=os.ReadFile("/proc/self/mountinfo");if e!=nil{return false,e}
- for _,l:=range strings.Split(string(b),"\n"){f:=strings.Fields(l);if len(f)>5&&f[4]==dst{
- a,e:=os.Stat(src);if e!=nil{return false,fmt.Errorf("Another app owns %s",dst)};z,e:=os.Stat(dst);if e!=nil||!os.SameFile(a,z){return false,fmt.Errorf("Another app owns %s",dst)};return true,nil}}
- return false,nil
-}
-func detachOwned(src,dst string)error{on,e:=ownedMount(src,dst);if e!=nil{return e};if on{return syscall.Unmount(dst,0)};return nil}
-func bindAsset(src,dst string,b []byte)error{if e:=atomicFile(src,b);e!=nil{return e};return syscall.Mount(src,dst,"",syscall.MS_BIND,"")}
-func applyFont(root string)error{
- n,e:=selected(root,customFont);if e!=nil{return e};var b []byte
- if n!=""{b,e=readCustomAsset(root,customFont,n);if e==nil{e=fontData(b)};if e!=nil{return e}}
- src:=filepath.Join(customTmp,"font.ttf");if e=detachOwned(src,fontTarget);e!=nil{return e};if n==""{return nil};return bindAsset(src,fontTarget,b)
-}
-func applyBackground(root string)error{
- n,e:=selected(root,customBG);if e!=nil{return e};var encoded bytes.Buffer
- if n!=""{b,e:=readCustomAsset(root,customBG,n);if e!=nil{return e};im,e:=backgroundImage(b);if e!=nil{return e};if e=png.Encode(&encoded,backgroundScale(im,375,288));e!=nil{return e}}
- page,bg:=filepath.Join(customTmp,"playing_page.bin"),filepath.Join(customTmp,"np.png")
- for _,p:=range [][2]string{{page,pageTarget},{bg,bgTarget}}{if _,e:=ownedMount(p[0],p[1]);e!=nil{return e}}
- if e=detachOwned(page,pageTarget);e!=nil{return e};if e=detachOwned(bg,bgTarget);e!=nil{return e};if n==""{return nil}
- raw,e:=customRead(pageTarget,262144);if e!=nil{return e};patched,e:=patchPlayingPage(raw);if e!=nil{return e}
- if e=bindAsset(bg,bgTarget,encoded.Bytes());e!=nil{return e}
- if e=bindAsset(page,pageTarget,patched);e!=nil{_ = detachOwned(bg,bgTarget);return e};return nil
-}
-func applyCustomizations(root string)error{
- if e:=initCustom(root);e!=nil{return e};if e:=safeDir(customTmp);e!=nil{return e};if e:=os.Chmod(customTmp,0700);e!=nil{return e}
- return errors.Join(applyFont(root),applyBackground(root),applyCovers(root))
 }
