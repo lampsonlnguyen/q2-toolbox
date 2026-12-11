@@ -18,9 +18,7 @@ cp tools/LIBERATION-LICENSE.txt "$stage/NOTICE-liberation.txt"
 cp /usr/share/doc/fonts-noto-core/copyright "$stage/NOTICE-noto-core.txt"
 cp /usr/share/doc/fonts-noto-cjk/copyright "$stage/NOTICE-noto-cjk.txt"
 
-helper=dist/.toolbox-apply
-mkdir -p "$helper"
-cp card/apply-q2app "$helper/q2app"
-cp card/q2-toolbox-apply "$helper/q2-toolbox-apply"
-chmod 755 "$helper/q2-toolbox-apply"
-(cd dist && rm -f toolbox.zip && zip -qr toolbox.zip .toolbox .toolbox-apply)
+# Only .toolbox/: the App Store unpacks nothing else. Toolbox writes its
+# .toolbox-apply/ helper itself (apply_helper.go).
+rm -rf dist/.toolbox-apply
+(cd dist && rm -f toolbox.zip && zip -qr toolbox.zip .toolbox)

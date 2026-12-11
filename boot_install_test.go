@@ -8,7 +8,6 @@ import (
     "net/http"
     "os"
     "path/filepath"
-    "strings"
     "testing"
 )
 
@@ -41,11 +40,6 @@ func TestSavedBootPreview(t *testing.T) {
         s.handleBoot(event{kind:'k',act:'u',code:keyReturn},&wheelMotion{})
         if s.bootAnimation!=nil||s.applyRequested{t.Fatal("Back applied a GIF")}
     }
-}
-
-func TestHiddenHelper(t *testing.T){
-    b,err:=os.ReadFile("card/apply-q2app")
-    if err!=nil||!strings.Contains(string(b),"hidden=1\n")||strings.Contains(string(b),"row=")||!strings.Contains(string(b),"takeover=1\n"){t.Fatal(string(b),err)}
 }
 
 func TestBootSlot(t *testing.T){

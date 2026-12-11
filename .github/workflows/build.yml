@@ -20,7 +20,7 @@ jobs:
       - run: go test -race ./...
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       - run: sh build.sh
-      - run: unzip -t dist/toolbox.zip && unzip -l dist/toolbox.zip .toolbox-apply/q2app .toolbox-apply/q2-toolbox-apply && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
+      - run: unzip -t dist/toolbox.zip && ! unzip -Z1 dist/toolbox.zip | grep -v '^\.toolbox/' && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
       - run: python3 tools/q2_elf.py --check dist/.toolbox/q2-toolbox dist/toolbox.zip
       - uses: actions/upload-artifact@v4
         with:

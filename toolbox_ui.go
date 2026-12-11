@@ -167,5 +167,5 @@ func(s *store) handleCustom(e event,w *wheelMotion)bool{
 func(s *store) finishCustom(){
  if !s.customDirty{return}
  if directApplyAvailable(s.root){s.applyRequested=true;return}
- s.homeMessage="Boot to Toolbox Apply, then restart."
+ s.homeMessage=applyHelperMessage
 }

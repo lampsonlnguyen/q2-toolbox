@@ -1,2 +1,0 @@
-#!/bin/sh
-exec /mnt/mmc/.toolbox/q2-toolbox --apply-customizations

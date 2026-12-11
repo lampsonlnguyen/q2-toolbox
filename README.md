@@ -26,7 +26,7 @@ The separate Appearance, Languages, Charging Animation and Settings menus have b
 
 ## Installation and compatibility
 
-Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The main ZIP contains both the normal `.toolbox/` card app and the hidden `.toolbox-apply/` takeover helper. Open Library → Apps → Toolbox. The helper uses the same Go binary and is hidden from the ordinary app list. On firmware with the toolboxapply capability, it handles the existing restart/apply lifecycle. Older firmware may require the existing Power → Boot to → Toolbox Apply route. Toolbox does not alter the boot target automatically.
+Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root, where the firmware lists it as **Apply Toolbox Changes** in Library → Apps after its next card scan (a restart, USB storage, or an App Store install or removal). The helper is a takeover app that runs the same Go binary: its row stops Q2 Pod, applies your selections as root, and starts Q2 Pod again. On firmware with the toolboxapply capability, backing out of Toolbox runs it directly. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
 
 **Before upgrading from v0.5.0-beta.1:** if you previously applied a list backdrop, select Stock for that backdrop with the old version while its original native theme is selected, then apply. The new version does not apply or automatically remove persistent native backdrops. Existing files and ownership receipts are preserved; retired icon overlays are detached only when owned by Toolbox. Language and charging selections are no longer applied or imported. Existing files are not deleted.
 
@@ -51,13 +51,13 @@ Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/r
 
 Fonts share their libraries and retain independent selections. CJK fallback is for missing stock glyphs, not replacement of every glyph. Conflicting language packs block CJK activation. Use trusted fonts; structural validation cannot establish safety of every glyph. System font does not replace independent apps' baked fonts.
 
-System fonts, background, artwork and page-dot overlays are temporary and need the supported apply lifecycle after reboot. CJK uses persistent backups. Choose Stock in the relevant selector to restore. Older Now Playing background overlays without a baseline snapshot must first be restored to Stock before changing page dots. The new release does not activate legacy icon packs; old dot-only palettes can still be selected independently.
+System fonts, background, artwork and page-dot overlays are temporary: a restart returns them to stock. To keep them, set System settings → Power → Boot to → Apply Toolbox Changes, which reapplies them at every power-on before Q2 Pod starts (hold Play/Pause while powering on to skip it once). CJK uses persistent backups. Choose Stock in the relevant selector to restore. Older Now Playing background overlays without a baseline snapshot must first be restored to Stock before changing page dots. The new release does not activate legacy icon packs; old dot-only palettes can still be selected independently.
 
 For boot GIFs, Centre starts the looping preview, Centre again sets the animation, Back cancels. A supported helper prepares the next startup; on older firmware select it in native Display → Appearance → Startup Screen. Never use the old hidden .q2/bootanimations folder. Boot logo and animation remain separate.
 
 ## Controls
 
-Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations trigger an Apply or Keep pending confirmation. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
+Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations trigger an Apply or Keep pending confirmation; then open Library → Apps → Apply Toolbox Changes. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
 
 ## Storage and migration
 
@@ -66,13 +66,20 @@ The app creates its local asset directories when needed. Existing compatible Cus
 ```text
 SD/
   .toolbox/        app, assets, selections, cache, receipts
-  .toolbox-apply/  hidden helper
+  .toolbox-apply/  apply helper (written by Toolbox)
   lockscreenimage/ exported images and shared packs
   bootanimations/  downloaded/local GIFs
   Q2Pod/boot/      firmware-owned boot logo source
 ```
 
-To uninstall, restore Stock for remaining customizations, apply, then disable the Toolbox boot target in firmware if selected. Preserve shared artwork and backups. For a previously applied retired native backdrop use the previous beta to restore it before removing the old app.
+To uninstall:
+
+1. In Toolbox, choose Stock for each customization, back out and choose Apply, then open Library → Apps → Apply Toolbox Changes. This matters for the CJK font and the boot logo, which stay after a restart.
+2. If System settings → Power → Boot to is set to Apply Toolbox Changes, set it back to Q2 Pod.
+3. Remove Toolbox in the App Store, or delete `.toolbox/` from the card. App Store removal deletes only `.toolbox/`.
+4. Tap Apply Toolbox Changes in Library → Apps once more: with Toolbox gone, the helper deletes its own `.toolbox-apply/` folder and Q2 Pod restarts. Deleting `.toolbox-apply/` from the card does the same. If step 2 was skipped, the helper deletes itself at the next power-on instead.
+
+Shared artwork and backups are kept. For a previously applied retired native backdrop use the previous beta to restore it before removing the old app.
 
 ## Development
 
@@ -84,7 +91,7 @@ python3 -m unittest discover -s tools -p 'test_*.py'
 sh build.sh
 ```
 
-Outputs dist/toolbox.zip (the card app plus the hidden .toolbox-apply/ helper). The binary is static Go (CGO_ENABLED=0), Linux MIPS little-endian soft-float with the NaN-2008 ELF flag. GitHub Actions verifies the build and packages. Actual rendering and reboot behavior still require physical Q2 testing.
+Outputs dist/toolbox.zip, holding only .toolbox/ (the apply helper is written by the app, apply_helper.go). The binary is static Go (CGO_ENABLED=0), Linux MIPS little-endian soft-float with the NaN-2008 ELF flag. GitHub Actions verifies the build and packages. Actual rendering and reboot behavior still require physical Q2 testing.
 
 ## Attribution
 
