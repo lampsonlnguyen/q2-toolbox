@@ -28,7 +28,7 @@ jobs:
           path: |
             dist/toolbox.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.6.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.7.0')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -43,7 +43,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.6.1; fi
+          if [ "$tag" = main ]; then tag=v0.7.0; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
           notes="Q2 Toolbox card app. Physical-device retest required."
@@ -61,5 +61,8 @@ jobs:
           fi
           if [[ "$tag" == v0.6.1 ]]; then
             notes="Compatibility update (#7): Toolbox automatically hides Apply Toolbox Changes on firmware advertising the exact toolboxapply capability. Confirm Apply when exiting Toolbox to invoke the hidden takeover helper. Older firmware keeps the visible Apply Toolbox Changes entry after its next card scan. Firmware upgrades and downgrades update the manifest on next Toolbox launch. One toolbox.zip, Go only, five categories unchanged, no automatic boot-target changes. Companion firmware integration and real-device behavior require validation. PR #6 font scaling and streaming changes are not included; they require rebasing and safe backup/rollback integration."
+          fi
+          if [[ "$tag" == v0.7.0 ]]; then
+            notes="Includes PR #6 font improvements (five font sizes, 16 MiB TrueType assets, streaming previews and migration, scrollbar, original font backup/restore), PR #7 capability-aware helper visibility, and PR #8 selected setting summaries, orange pending-change indicators, review before applying, and takeover apply screen. Five categories unchanged, Go only, single toolbox.zip. The apply screen reports overall outcome rather than individual transaction results; queued boot GIFs may not appear in its list. On-device font sizing, memory use, and takeover framebuffer behavior remain unverified. No firmware changes."
           fi
           gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
