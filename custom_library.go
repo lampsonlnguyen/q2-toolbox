@@ -31,7 +31,7 @@ func customAssetPath(root string,k customKind,n string)(string,error){
  return "",os.ErrNotExist
 }
 func readCustomAsset(root string,k customKind,n string)([]byte,error){
- path,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};return customRead(path,assetLimit)
+ path,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};return customRead(path,customAssetLimit(k))
 }
 func listCustomAssets(root string,k customKind)[]string{
  out:=[]string{""};if !knownCustom(k){return out}

@@ -27,7 +27,7 @@ const(classFont assetClass=iota+1;classImage;classPack;classLanguage)
 type assetSpec struct {title string; class assetClass; applicable bool; preparedName string}
 var assetSpecs=map[customKind]assetSpec{
  customFont:{"System Font",classFont,true,""},
- customCJK:{"CJK Font",classFont,false,""},
+ customCJK:{"CJK Font",classFont,true,""},
  customBG:{"Background",classImage,true,""},
  customCover:{"Default Album Art",classImage,true,""},
  customLogo:{"Boot Logo",classImage,false,"boot-logo.jpg"},
@@ -109,7 +109,7 @@ func prepareCustom(root string,k customKind,n string,save bool)error{
 func validateCustomBytes(k customKind,n string,b []byte)([]byte,error){
  spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return nil,errors.New("Invalid asset or category")}
  switch spec.class{
- case classFont:return nil,fontData(b)
+ case classFont:return nil,validateFontBytes(k,b)
  case classLanguage:
   if len(b)>1024*1024||!bytes.Contains(b,[]byte("\t"))||bytes.Contains(b,[]byte{0}){return nil,errors.New("Invalid language TSV")};return nil,nil
  case classImage:

@@ -159,12 +159,13 @@ func(s *store) openCustomWithRescan(k customKind,rescan bool){
  s.loadCustomPreview()
 }
 func(s *store) loadCustomPreview(){
- s.customPreview=nil;if !imageKind(s.custom)||s.customIndex<1||s.customIndex>=len(s.customItems){return}
+ s.customPreview=nil;s.fontCoverage="";if !previewKind(s.custom)||s.customIndex<1||s.customIndex>=len(s.customItems){return}
  b,e:=readCustomAsset(s.root,s.custom,s.customItems[s.customIndex]);if e!=nil{s.customMessage=e.Error();return}
+ if fontKind(s.custom){p,e:=makeFontPreview(s.custom,b,ui.rest,ui.ink);if e!=nil{s.customMessage=e.Error();return};s.customPreview=p.image;s.fontCoverage=p.coverage;s.customMessage="Centre: select trusted font";return}
  im,e:=backgroundImage(b);if e!=nil{s.customMessage=e.Error();return}
  if s.custom==customCover{s.customPreview=backgroundScale(im,98,98)}else{s.customPreview=backgroundScale(im,128,98)}
 }
-func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.customIndex{s.customIndex=i;s.loadCustomPreview()}}
+func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.customIndex{s.customIndex=i;s.customMessage="Centre: select; Back: menu";if !customApplicable(s.custom){s.customMessage="Preview only; activation pending"};s.loadCustomPreview()}}
 func directApplyAvailable(root string)bool{
  b,e:=os.ReadFile("/tmp/q2-addon.caps");if e!=nil{return false};for _,word:=range strings.Fields(string(b)){if word=="toolboxapply"{helper:=filepath.Join(root,".toolbox-apply","q2-toolbox-apply");st,e:=os.Stat(helper);return e==nil&&st.Mode().IsRegular()}};return false
 }
@@ -178,14 +179,14 @@ func(s *store) chooseCustom(){
 func(s *store) drawCustom(im *image.RGBA){
  titleBar(im,tr(customTitle(s.custom)))
  active,_:=selected(s.root,s.custom);top:=barHeight()+12;start:=s.customIndex/5*5
- for i:=start;i<len(s.customItems)&&i<start+5;i++{y:=top+(i-start)*42;ink:=ui.ink;label:=s.customItems[i];if label==""{label="Stock"};if active==s.customItems[i]{label="* "+label};if i==s.customIndex{chosenRow(im,y,42);ink=ui.pickInk};width:=310;if imageKind(s.custom){width=180};rowFace().text(im,rowX(),y,width,42,alignLeft,label,ink)}
- if imageKind(s.custom){rect(im,230,top+15,128,98,ui.rest);if s.customPreview!=nil{draw.Draw(im,image.Rect(230,top+15,230+s.customPreview.Bounds().Dx(),top+15+s.customPreview.Bounds().Dy()),s.customPreview,image.Point{},draw.Src)};sans14.text(im,294,top+116,138,24,alignCentre,"Live preview",ui.quiet);if s.custom==customBG{sans14.text(im,294,top+142,138,24,alignCentre,"Minimal / Modern",ui.quiet)}}
+ for i:=start;i<len(s.customItems)&&i<start+5;i++{y:=top+(i-start)*42;ink:=ui.ink;label:=s.customItems[i];if label==""{label="Stock"};if active==s.customItems[i]{label="* "+label};if i==s.customIndex{chosenRow(im,y,42);ink=ui.pickInk};width:=310;if previewKind(s.custom){width=180};rowFace().text(im,rowX(),y,width,42,alignLeft,label,ink)}
+ if previewKind(s.custom){rect(im,230,top+15,128,98,ui.rest);if s.customPreview!=nil{draw.Draw(im,image.Rect(230,top+15,230+s.customPreview.Bounds().Dx(),top+15+s.customPreview.Bounds().Dy()),s.customPreview,image.Point{},draw.Src)};sans14.text(im,294,top+116,138,24,alignCentre,"Live preview",ui.quiet);if fontKind(s.custom)&&s.fontCoverage!=""{sans14.text(im,294,top+142,144,24,alignCentre,s.fontCoverage,ui.quiet)};if s.custom==customBG{sans14.text(im,294,top+142,138,24,alignCentre,"Minimal / Modern",ui.quiet)}}
  sans14.text(im,viewW/2,top+212,345,34,alignCentre,s.customMessage,ui.quiet);sans14.text(im,viewW/2,top+246,345,22,alignCentre,"Play: rescan   Back: menu",ui.quiet)
 }
 func(s *store) handleCustom(e event,w *wheelMotion)bool{
  if e.kind=='w'{s.customMove(s.customIndex+w.eventSteps(e))}
  if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:s.backHome();case keyCentre:s.chooseCustom();case keyPrev:s.customMove(s.customIndex-1);case keyNext:s.customMove(s.customIndex+1);case keyPlay:s.openCustomWithRescan(s.custom,true)}}
- if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&(!imageKind(s.custom)||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
+ if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&(!previewKind(s.custom)||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
 }
 func(s *store) finishCustom(){
  if !s.customDirty{return}

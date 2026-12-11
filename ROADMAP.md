@@ -100,9 +100,12 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 ## Phase 3 — Finish every Customizer feature in Go
 
+**M3 source progress:** global CJK fallback selection and stock restoration use the persistent engine, with the firmware's 16 MiB font / 64-table limit, storage reserve and language-pack conflict detection. System/CJK live previews use the pinned pure-Go x/image TrueType renderer and report sample glyph coverage. CI and hardware verification remain separate. Overlay and persistent changes commit separately; a persistent failure reports the already-applied overlay state.
+
 ### Fonts
-- [ ] System and CJK font previews, glyph coverage and meaningful validation errors. System TTF limit currently 8 MiB; verify CJK size and actual firmware TrueType compatibility, including `/mnt/data/q2-cjk.ttf`, 128 KiB native theme limit and language-pack conflicts. Do not accept unsupported OTF/CFF/TTC merely by extension.
-- [ ] Apply/restore both independently and verify multilingual rendering.
+- [x] System and CJK font previews, sample glyph coverage and validation errors. System TTF limit currently 8 MiB; CJK fallback uses `/mnt/data/q2-cjk.ttf` (16 MiB/64 tables; reserve at least 16 MiB internal space), not the native theme's 128 KiB limit; reject conflicting language packs. Do not accept unsupported OTF/CFF/TTC merely by extension.
+- [x] Implement independent system-font overlay and global CJK fallback apply/restore through the shared engine.
+- [ ] Verify multilingual rendering, language-pack sync behavior, flash space and rollback on hardware.
 
 ### Now Playing and Appearance
 - [ ] Prefer supported native theme mechanism for playing.png (up to 375×294) and backdrop.png (375×320), RGB PNG <=131072 bytes; avoid parallel native/legacy background engines. Retain legacy fallback only when necessary, with explicit ownership and compatibility detection.

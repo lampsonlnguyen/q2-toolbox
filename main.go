@@ -27,7 +27,7 @@ type store struct {
  customDirty bool
  menuPage menuID; menuStack []menuFrame; menuExitPrompt, migrationChecked, settingsFromMenu bool
  homeMessage string
- home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
+ home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA; fontCoverage string
  bootDigest string; bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
  bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
  root,dir,cache string; c *http.Client; packs []pack

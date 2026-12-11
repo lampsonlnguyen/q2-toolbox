@@ -4,7 +4,6 @@ package main
 // See NOTICE-customizer.txt. Only temporary bind mounts; no boot-target writes.
 import (
  "bytes"
- "encoding/binary"
  "errors"
  "fmt"
  "image"
@@ -56,10 +55,10 @@ func importLegacyCustom(root string) error {
   for _,item:=range items{
    n:=item.Name();if !item.Type().IsRegular()||!customName(entry.k,n){continue}
    dst:=filepath.Join(customDir(root,entry.k),n)
-   b,e:=customRead(filepath.Join(dir,n),assetLimit);if e!=nil{problems=append(problems,e);conflicts[n]=true;continue}
-   if entry.k==customFont{e=fontData(b)}else{_,e=backgroundImage(b)}
+   limit:=assetLimit;if entry.k==customFont{limit=cjkFontLimit};b,e:=customRead(filepath.Join(dir,n),limit);if e!=nil{problems=append(problems,e);conflicts[n]=true;continue}
+   if entry.k==customFont{e=validateFontBytes(customCJK,b)}else{_,e=backgroundImage(b)}
    if e!=nil{problems=append(problems,fmt.Errorf("%s: %w",n,e));conflicts[n]=true;continue}
-   if existing,e:=customRead(dst,assetLimit);e==nil{if !bytes.Equal(existing,b){problems=append(problems,fmt.Errorf("Customizer asset conflicts: %s",n));conflicts[n]=true}}else if os.IsNotExist(e){if e=atomicFile(dst,b);e!=nil{problems=append(problems,e);conflicts[n]=true}}else{problems=append(problems,e);conflicts[n]=true}
+   if existing,e:=customRead(dst,limit);e==nil{if !bytes.Equal(existing,b){problems=append(problems,fmt.Errorf("Customizer asset conflicts: %s",n));conflicts[n]=true}}else if os.IsNotExist(e){if e=atomicFile(dst,b);e!=nil{problems=append(problems,e);conflicts[n]=true}}else{problems=append(problems,e);conflicts[n]=true}
   }
   if _,e:=os.Lstat(selectionPath(root,entry.k));e==nil{continue}else if !os.IsNotExist(e){problems=append(problems,e);continue}
   b,e:=customRead(filepath.Join(legacy,entry.file),256);if os.IsNotExist(e){continue};if e!=nil{problems=append(problems,e);continue}
@@ -69,13 +68,6 @@ func importLegacyCustom(root string) error {
  return errors.Join(problems...)
 }
 func customItems(root string,k customKind)[]string{return listCustomAssets(root,k)}
-func fontData(b []byte)error{
- if len(b)<12||binary.BigEndian.Uint32(b)!=0x10000{return errors.New("Expected TrueType font")}
- n:=int(binary.BigEndian.Uint16(b[4:]));if n<1||n>256||12+16*n>len(b){return errors.New("Invalid font directory")}
- required:=map[string]bool{"cmap":false,"head":false,"hhea":false,"hmtx":false,"maxp":false,"loca":false,"glyf":false}
- for i:=0;i<n;i++{p:=b[12+16*i:];off:=uint64(binary.BigEndian.Uint32(p[8:]));size:=uint64(binary.BigEndian.Uint32(p[12:]));if off+size>uint64(len(b)){return errors.New("Invalid font table")};tag:=string(p[:4]);if _,ok:=required[tag];ok&&size>0{required[tag]=true}}
- for _,ok:=range required{if !ok{return errors.New("Missing TrueType table")}};return nil
-}
 func backgroundImage(b []byte)(image.Image,error){
  cfg,format,e:=image.DecodeConfig(bytes.NewReader(b));if e!=nil{return nil,e}
  if (format!="png"&&format!="jpeg")||cfg.Width<1||cfg.Height<1||cfg.Width>4096||cfg.Height>4096||int64(cfg.Width)*int64(cfg.Height)>2*1024*1024{return nil,errors.New("Unsupported image dimensions")}

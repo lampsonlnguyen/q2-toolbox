@@ -42,10 +42,16 @@ func applyCustomizations(root string)error{
  if e:=recoverOverlay(customTmp,ops);e!=nil{return fail(e)}
  for _,k:=range allCustomKinds{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
+ cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
  s.Phase="prepared";s.Error=""
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)}
  if e=executeOverlay(customTmp,p,ops);e!=nil{return fail(e)}
- s.Phase="applied";s.LastApplied=p.desired
+ // Temporary overlays committed; report them even if a persistent write fails.
+ if s.LastApplied==nil{s.LastApplied=map[customKind]string{}}
+ for k,n:=range p.desired{s.LastApplied[k]=n}
+ if e=applyCJK("/mnt/data",cjk);e!=nil{return fail(e)}
+ if cjk.selected{s.LastApplied[customCJK]=cjk.name}
+ s.Phase="applied"
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)};return nil
 }
 
