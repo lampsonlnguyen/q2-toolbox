@@ -112,7 +112,7 @@ func activePictureTheme(root,dataDir string)(string,string,error){
  base,name:="",""
  for _,l:=range lines{if v,ok:=strings.CutPrefix(l,"base ");ok{base=strings.ToLower(strings.TrimSpace(v))};if v,ok:=strings.CutPrefix(l,"name ");ok{name=strings.TrimSpace(v)}}
  // Confirmed existing native bases; additional bases require firmware verification.
- if name==""||!(base=="minimal"&&cfg["THEME"]=="0"||base=="modern"&&cfg["THEME"]=="2"){return "","",errors.New("Backdrop requires an active Minimal or Modern installed theme")}
+ if name==""||!(base=="minimal"&&cfg["THEME"]=="0"||base=="modern"&&cfg["THEME"]=="2"||base=="compact"&&cfg["THEME"]=="4"){return "","",errors.New("Backdrop requires an active Minimal, Modern or Compact installed theme")}
  return id,dir,nil
 }
 func backdropScope(dataDir string)string{return filepath.Join(dataDir,".q2-toolbox-backups","backdrop-theme")}
@@ -132,6 +132,7 @@ func prepareNativePictures(root,dataDir string)(nativePicturesPlan,error){
   }
  }
  if back{
+  backupDir:=filepath.Dir(backdropScope(dataDir));if st,e:=os.Lstat(backupDir);e==nil{if !st.IsDir()||st.Mode().Perm()!=0700{return p,errors.New("Unsafe internal backup directory")}}else if !os.IsNotExist(e){return p,e}
   scope,e:=optionalPicture(backdropScope(dataDir),32);if e!=nil{return p,e}
   if bb!=nil||scope!=nil{
    id,dir,e:=activePictureTheme(root,dataDir);if e!=nil{return p,e}
