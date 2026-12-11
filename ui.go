@@ -106,6 +106,25 @@ func chevron(im *image.RGBA, cy int, chosen bool, c color.RGBA) {
 	}
 }
 
+// scrollbar draws a slim right-edge position indicator when total > visible.
+func scrollbar(im *image.RGBA, top, h, index, visible, total int) {
+	if total <= visible || visible <= 0 || h < 24 {
+		return
+	}
+	const barW = 4
+	x := viewW - barW - 2
+	box(im, x, top, barW, h, 2, ui.line)
+	thumbH := max(24, h*visible/total)
+	if thumbH > h {
+		thumbH = h
+	}
+	thumbY := top
+	if total > 1 {
+		thumbY = top + (h-thumbH)*min(max(index, 0), total-1)/(total-1)
+	}
+	box(im, x, thumbY, barW, thumbH, 2, ui.quiet)
+}
+
 // pill is a button, part of it lit (0 none), with the mark of the key that presses it.
 func pill(im *image.RGBA, x, y, w, h, part int, mark bool, s string) {
 	mid := x + w/2

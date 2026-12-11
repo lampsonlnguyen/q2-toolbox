@@ -27,7 +27,7 @@ const(classFont assetClass=iota+1;classImage;classPack;classLanguage)
 type assetSpec struct {title string; class assetClass; applicable bool; preparedName string}
 var assetSpecs=map[customKind]assetSpec{
  customFont:{"System Font",classFont,true,""},
- customCJK:{"CJK Font",classFont,false,""},
+ customCJK:{"CJK Font",classFont,true,""},
  customBG:{"Background",classImage,true,""},
  customCover:{"Default Album Art",classImage,true,""},
  customLogo:{"Boot Logo",classImage,false,"boot-logo.jpg"},
@@ -41,6 +41,7 @@ var assetNameRE=regexp.MustCompile(`^[A-Za-z0-9_-]+\.(png|gif)$`)
 var languageNameRE=regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}\.tsv$`)
 var dotColorRE=regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 func knownCustom(k customKind)bool{_,ok:=assetSpecs[k];return ok}
+func fontKind(k customKind)bool{return assetSpecs[k].class==classFont}
 func packKind(k customKind)bool{return assetSpecs[k].class==classPack}
 func imageKind(k customKind)bool{return assetSpecs[k].class==classImage}
 func customApplicable(k customKind)bool{return assetSpecs[k].applicable}
@@ -101,6 +102,7 @@ func packAssetsAt(k customKind,dir string)([]packAsset,error){
 func prepareCustom(root string,k customKind,n string,save bool)error{
  spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return errors.New("Invalid asset or category")}
  if spec.class==classPack{_,e:=packAssets(root,k,n);return e}
+ if spec.class==classFont{path,e:=customAssetPath(root,k,n);if e!=nil{return e};_,e=validateFontFile(path,fontAssetLimit);return e}
  b,e:=readCustomAsset(root,k,n);if e!=nil{return e}
  out,e:=validateCustomBytes(k,n,b);if e!=nil||!save||spec.preparedName==""{return e}
  dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}
