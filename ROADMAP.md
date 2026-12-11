@@ -17,7 +17,8 @@ Toolbox
 - [x] Stop activation of retired icon packs and native list backdrops; stop importing language and charging packs. Preserve original files and backup records. Detach only owned old icon overlays when applying supported features.
 - [x] Retain independent page indicators, stock restoration and existing color palettes. Remove Follow Icon Pack from visible choices; legacy explicit follow selections resolve to the saved color palette if available.
 - [x] Use exit confirmation instead of the separate Apply Changes menu. The internal Go apply/rollback engine and hidden helper remain necessary for retained features; no additional exposed customization workflow. Wallpaper browser storage/cache tools remain where they already existed.
-- [ ] Verify new scoped build and physical-device behavior.
+- [x] Verify new scoped build ([CI passed](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48715605269)).
+- [ ] Verify physical-device behavior.
 
 ## Requirements
 
@@ -44,11 +45,11 @@ Persistent backdrops applied by older betas are not silently changed. Restore th
 
 ## Next steps
 
-- [ ] Run Go race tests, MIPS cross-build and ZIP/ELF checks for the reduced scope.
+- [x] Run Go race tests, MIPS cross-build and ZIP/ELF checks for the reduced scope; all passed.
 - [ ] Verify remaining menus, exit confirmation, hidden takeover compatibility, legacy selections, stock restoration and preview performance.
 - [ ] Test remaining features on Q2Emulator and physical Q2, including both Now Playing layouts, firmware theme differences and reboot recovery.
 - [ ] Measure app size and memory; optimize only retained features.
-- [ ] Publish a new beta after approval and successful build. Do not label stable before real-device validation.
+- [ ] Publish v0.6.0-beta.1 (owner authorized; release workflow pending). Do not label stable before real-device validation.
 
 ## Historical validation
 
