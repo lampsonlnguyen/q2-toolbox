@@ -59,7 +59,7 @@ func TestMigrationMarkerAndPending(t *testing.T){
 }
 func TestPreparedOnlyDoesNotRequestApply(t *testing.T){
  s,_,_:=flow(t);s.root=t.TempDir();s.home=true
- selectMenuID(t,s,menuStartup);selectMenuID(t,s,"boot-logo")
+ selectMenuID(t,s,menuAppearance);selectMenuID(t,s,"icon-packs")
  s.press(keyCentre)
  if s.customDirty||s.applyRequested||customPending(s.root){t.Fatal("prepared-only selection requested apply")}
 }

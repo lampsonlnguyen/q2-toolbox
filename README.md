@@ -233,3 +233,9 @@ Font and Now Playing customization behavior is adapted from [q2-customizer](http
 ## Default Album Art
 
 Copy trusted PNG or JPEG images (up to 8 MiB) to `.toolbox/covers/`, select one under Default Album Art, then run Toolbox Apply. The helper generates seven square default-cover sizes and temporarily bind-mounts them over existing firmware assets. Select Stock and run the helper again to remove the overlays. Physical-device asset-path verification is pending. Failed mounting may restore stock rather than the previous custom cover.
+
+### Static boot logo and native list backdrop
+
+Choose Startup Screen → Boot Logo or Appearance → List Background, then Settings → Apply Changes. A logo is normalized to 320×375 JPEG (≤512 KiB) and saved to `/Q2Pod/boot/boot-logo.jpg` on the card. Q2 Pod synchronizes this source at card mount; the new logo appears on the following power-on after synchronization. Stock restores the original card source or its absence. The internal logo is firmware-managed, not directly written by Toolbox. Animated GIFs remain independent in the card root `bootanimations/`.
+
+The list backdrop is normalized to 375×320 opaque RGB PNG (≤128 KiB). It requires an already selected installed native theme, and updates only that theme's `backdrop.png` and matching internal copy. Toolbox never changes `THEME_ID`, theme.txt or unrelated theme assets. Stock restores the original backdrop or absence. If the theme has changed, reselect the original theme before restoring. External file changes stop the apply rather than being overwritten. Card and flash updates are separately journaled; partial failures remain pending for retry. Physical device synchronization and rendering are not yet verified.

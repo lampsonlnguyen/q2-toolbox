@@ -63,7 +63,7 @@ Status refers to implementation on Go main, not physical-device acceptance.
 | Batch selection | Saved selections and conditional Apply Changes (persistent pending marker) | Unified pending/apply lifecycle |
 | CJK font | Selection and TTF validation | Actual safe apply/restore and preview |
 | Boot logo | 320×375 JPEG preparation | Actual safe apply/restore |
-| List backdrop | 375×320 PNG preparation | Actual safe apply/restore |
+| List backdrop | 375×320 PNG and selected native theme apply/restore | Physical device and theme-switch checks |
 | Languages | Basic TSV validation | Full format validation, activation and restore |
 | Icon packs | Pack validation | Target resolution, bounded mounts and restore |
 | Page indicator colors | dots.txt validation within icon packs | Independent control and safe combined layout patch |
@@ -100,23 +100,27 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 ## Phase 3 — Finish every Customizer feature in Go
 
-**M3 source progress:** global CJK fallback selection and stock restoration use the persistent engine, with the firmware's 16 MiB font / 64-table limit, storage reserve and language-pack conflict detection. System/CJK live previews use the pinned pure-Go x/image TrueType renderer and report sample glyph coverage. **Verified:** the initial M3 revision [`490d00c`](https://github.com/lampsonlnguyen/q2-toolbox/commit/490d00c6a7ad552e653adab3b6253c2f1d0f68cb) passed [Go race tests, cross-build and packaging](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48702344931). Follow-up [`f19952d`](https://github.com/lampsonlnguyen/q2-toolbox/commit/f19952d3172c0bc7244c0618713ad1cd7fb2b5c8) checks existing backup receipts and restoration space before modifying overlays; [CI verification](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48702485429) is separate. Actual device rendering, language sync and internal storage behavior remain unverified. Overlay and persistent changes commit separately; a persistent failure reports the already-applied overlay state. Use trusted fonts; sample coverage and structural checks do not guarantee every glyph is safe for firmware rendering. Next implementation milestone: M4 (boot logo and list background).
+**M3 source progress:** global CJK fallback selection and stock restoration use the persistent engine, with the firmware's 16 MiB font / 64-table limit, storage reserve and language-pack conflict detection. System/CJK live previews use the pinned pure-Go x/image TrueType renderer and report sample glyph coverage. **Verified:** the initial M3 revision [`490d00c`](https://github.com/lampsonlnguyen/q2-toolbox/commit/490d00c6a7ad552e653adab3b6253c2f1d0f68cb) passed [Go race tests, cross-build and packaging](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48702344931). Follow-up [`f19952d`](https://github.com/lampsonlnguyen/q2-toolbox/commit/f19952d3172c0bc7244c0618713ad1cd7fb2b5c8) checks existing backup receipts and restoration space before modifying overlays; [CI verification](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48702485429) is separate. Actual device rendering, language sync and internal storage behavior remain unverified. Overlay and persistent changes commit separately; a persistent failure reports the already-applied overlay state. Use trusted fonts; sample coverage and structural checks do not guarantee every glyph is safe for firmware rendering. Next implementation milestone after M3: M4 (boot logo and list background).
 
 ### Fonts
 - [x] System and CJK font previews, sample glyph coverage and validation errors. System TTF limit currently 8 MiB; CJK fallback uses `/mnt/data/q2-cjk.ttf` (16 MiB/64 tables; reserve at least 16 MiB internal space), not the native theme's 128 KiB limit; reject conflicting language packs. Do not accept unsupported OTF/CFF/TTC merely by extension.
 - [x] Implement independent system-font overlay and global CJK fallback apply/restore through the shared engine.
 - [ ] Verify multilingual rendering, language-pack sync behavior, flash space and rollback on hardware.
 
+**M4 source progress:** static boot logo selection publishes the native card source and restores its prior contents or absence; firmware performs the internal synchronization at card mount. Native list backdrop activation updates only an already-selected installed theme's card file and internal picture copy, with content ownership receipts and theme scoping. No configuration or firmware modifications. A native theme must already be selected; creating/selecting a new theme and native Now Playing background integration remain deferred. Card and internal commits are separate; failed operations remain pending.
+
 ### Now Playing and Appearance
 - [ ] Prefer supported native theme mechanism for playing.png (up to 375×294) and backdrop.png (375×320), RGB PNG <=131072 bytes; avoid parallel native/legacy background engines. Retain legacy fallback only when necessary, with explicit ownership and compatibility detection.
-- [ ] Preserve active theme and unrelated assets. Do not silently synthesize or replace THEME_ID or theme rules.
+- [x] Implement native list backdrop apply/restore for an already-selected installed theme; preserve active theme and unrelated assets without changing THEME_ID or theme rules.
+- [ ] Validate native backdrop on physical Q2 and test theme-switch/recovery behavior.
 - [ ] Generate and verify all seven stock cover targets: play_defaultcover 166, default_album_big 98, default_album_flow 160, default_album_home 290, default_album_small 52, default_bigcover 292, default_smallcover 140 pixels.
 - [ ] Implement page indicator color selection and legacy two-line #RRGGBB dots.txt import. Patch only verified slide_indicator1 fields; combine with background changes in one layout.
 - [ ] Apply icon packs to matching allowlisted PNG/GIF targets. Verify Minimal monochrome, Modern/Compact color, white active quick-settings glyphs and 375×30 bar.png constraints. Check full GIF structure and total memory, not only the first frame.
 - [ ] Validate Minimal, Modern and Compact, light mode, rounded corners and both Now Playing layouts.
 
 ### Startup Screen
-- [ ] Boot logo: crop/rotate to 320×375 RGB JPEG <=512 KiB. Use the verified native card boot-logo source and supported synchronization mechanism where possible; backup/restore any necessary persistent override.
+- [x] Boot logo: crop/rotate to 320×375 RGB JPEG <=512 KiB; publish/restore native card source at Q2Pod/boot/boot-logo.jpg. Firmware owns internal synchronization.
+- [ ] Verify card mount synchronization and subsequent cold boot on hardware.
 - [ ] Boot animation: preserve 375×320 GIF, <=512 KiB, <=3 seconds, bounded frame count/delay; SHA-256 verification for remote assets. Root-only storage, responsive looping preview before selection, Default restoration, offline browsing and clear unsupported-firmware fallback.
 - [ ] Verify static logo and GIF remain independent and survive reboot as intended.
 

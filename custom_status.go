@@ -43,6 +43,7 @@ func applyCustomizations(root string)error{
  for _,k:=range allCustomKinds{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
  cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
+ pictures,e:=prepareNativePictures(root,"/mnt/data");if e!=nil{return fail(e)}
  s.Phase="prepared";s.Error=""
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)}
  if e=executeOverlay(customTmp,p,ops);e!=nil{return fail(e)}
@@ -51,6 +52,11 @@ func applyCustomizations(root string)error{
  for k,n:=range p.desired{s.LastApplied[k]=n}
  if e=applyCJK("/mnt/data",cjk);e!=nil{return fail(e)}
  if cjk.selected{s.LastApplied[customCJK]=cjk.name}
+ if pictures.logo!=nil{if e=applyCardPicture(*pictures.logo);e!=nil{return fail(e)}}
+ // The native logo source is published, not a claim the splash has already changed.
+ if pictures.logo!=nil{s.LastApplied[customLogo]=pictures.logoName}
+ if e=applyNativeBackdrop(root,"/mnt/data",pictures);e!=nil{return fail(e)}
+ if pictures.backdrop!=nil{s.LastApplied[customBackdrop]=pictures.backdropName}
  s.Phase="applied"
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)};return nil
 }

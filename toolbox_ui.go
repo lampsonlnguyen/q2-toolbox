@@ -149,7 +149,7 @@ func(s *store) backHome(){
 func(s *store) openCustom(k customKind){s.openCustomWithRescan(k,false)}
 func(s *store) openCustomWithRescan(k customKind,rescan bool){
  s.custom=k;s.customIndex=0;s.customMessage="Centre: select; Back: menu"
- if !customApplicable(k){s.customMessage="Preview only; activation pending"}
+ if !customApplicable(k){s.customMessage="Preview only; activation pending"}else if k==customLogo{s.customMessage="Apply; card mount syncs logo"}else if k==customBackdrop{s.customMessage="Requires an installed native theme"}
  if rescan||!s.migrationChecked{
   s.migrationChecked=true
   if e:=migrateLegacyCustom(s.root,rescan);e!=nil{s.customMessage=e.Error()}
@@ -173,7 +173,7 @@ func(s *store) chooseCustom(){
  if s.customIndex<0||s.customIndex>=len(s.customItems){return}
  if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return}
  if !customApplicable(s.custom){s.customMessage="Prepared; activation pending";return}
- s.customDirty=true;s.homeMessage="";s.customMessage="Saved. Apply in Settings."
+ s.customDirty=true;s.homeMessage="";s.customMessage="Saved. Apply in Settings.";if s.custom==customLogo{s.customMessage="Apply, then remount card and reboot"}else if s.custom==customBackdrop{s.customMessage="Apply with installed theme selected"}
  if e:=markCustomPending(s.root);e!=nil{s.customMessage="Saved; pending marker failed: "+e.Error()}
 }
 func(s *store) drawCustom(im *image.RGBA){
