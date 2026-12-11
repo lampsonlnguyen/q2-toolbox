@@ -26,7 +26,7 @@ The separate Appearance, Languages, Charging Animation and Settings menus have b
 
 ## Installation and compatibility
 
-Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root, where the firmware lists it as **Apply Toolbox Changes** in Library → Apps after its next card scan (a restart, USB storage, or an App Store install or removal). The helper is a takeover app that runs the same Go binary: its row stops Q2 Pod, applies your selections as root, and starts Q2 Pod again. On firmware with the toolboxapply capability, backing out of Toolbox runs it directly. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
+Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root. Firmware advertising `toolboxapply` hides this helper from Library → Apps and launches it when you confirm Apply inside Toolbox. It uses the existing Go binary, applies your selections as root, and restarts Q2 Pod. On older firmware the helper remains visible as **Apply Toolbox Changes** after the next card scan (restart, USB storage, or App Store install/removal), so customizations can still be applied. Upgrading or downgrading firmware updates the manifest on the next Toolbox launch. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
 
 **Before upgrading from v0.5.0-beta.1:** if you previously applied a list backdrop, select Stock for that backdrop with the old version while its original native theme is selected, then apply. The new version does not apply or automatically remove persistent native backdrops. Existing files and ownership receipts are preserved; retired icon overlays are detached only when owned by Toolbox. Language and charging selections are no longer applied or imported. Existing files are not deleted.
 
@@ -57,7 +57,7 @@ For boot GIFs, Centre starts the looping preview, Centre again sets the animatio
 
 ## Controls
 
-Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations trigger an Apply or Keep pending confirmation; then open Library → Apps → Apply Toolbox Changes. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
+Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations trigger an Apply or Keep pending confirmation. On compatible firmware Apply restarts Q2 Pod automatically; otherwise open Library → Apps → Apply Toolbox Changes. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
 
 ## Storage and migration
 
@@ -74,10 +74,10 @@ SD/
 
 To uninstall:
 
-1. In Toolbox, choose Stock for each customization, back out and choose Apply, then open Library → Apps → Apply Toolbox Changes. This matters for the CJK font and the boot logo, which stay after a restart.
+1. In Toolbox, choose Stock for each customization, back out and choose Apply, then on older firmware only open Library → Apps → Apply Toolbox Changes. This matters for the CJK font and the boot logo, which stay after a restart.
 2. If System settings → Power → Boot to is set to Apply Toolbox Changes, set it back to Q2 Pod.
 3. Remove Toolbox in the App Store, or delete `.toolbox/` from the card. App Store removal deletes only `.toolbox/`.
-4. Tap Apply Toolbox Changes in Library → Apps once more: with Toolbox gone, the helper deletes its own `.toolbox-apply/` folder and Q2 Pod restarts. Deleting `.toolbox-apply/` from the card does the same. If step 2 was skipped, the helper deletes itself at the next power-on instead.
+4. On older firmware tap Apply Toolbox Changes once more to remove the orphaned helper; on compatible firmware delete `.toolbox-apply/` from the card manually. If step 2 was skipped, the helper deletes itself at the next power-on instead.
 
 Shared artwork and backups are kept. For a previously applied retired native backdrop use the previous beta to restore it before removing the old app.
 

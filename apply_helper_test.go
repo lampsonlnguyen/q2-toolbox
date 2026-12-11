@@ -20,9 +20,24 @@ func TestApplyHelperQ2app(t *testing.T) {
 	}
 }
 
+func TestApplyHelperCapabilityAndUpgrade(t *testing.T) {
+	root := t.TempDir()
+	manifest := filepath.Join(root, applyHelperDir, "q2app")
+	for _, tc := range []struct { caps, want string }{
+		{"takeover toolboxapply gameview\n", hiddenApplyHelperQ2app},
+		{"takeover toolboxapply2\n", applyHelperQ2app},
+		{"toolboxapply", hiddenApplyHelperQ2app},
+		{"", applyHelperQ2app},
+	} {
+		if err := ensureApplyHelperWithCaps(root, []byte(tc.caps)); err != nil { t.Fatal(err) }
+		b, err := os.ReadFile(manifest)
+		if err != nil || string(b) != tc.want { t.Fatalf("caps %q: %q %v", tc.caps, b, err) }
+	}
+}
+
 func TestEnsureApplyHelper(t *testing.T) {
 	root := t.TempDir()
-	if e := ensureApplyHelper(root); e != nil {
+	if e := ensureApplyHelperWithCaps(root, nil); e != nil {
 		t.Fatal(e)
 	}
 	dir := filepath.Join(root, ".toolbox-apply")
@@ -47,7 +62,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	if e := ensureApplyHelper(root); e != nil {
+	if e := ensureApplyHelperWithCaps(root, nil); e != nil {
 		t.Fatal(e)
 	}
 	for _, p := range []string{launcher, q2app} {
@@ -66,7 +81,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 	if e := os.Chmod(launcher, 0644); e != nil {
 		t.Fatal(e)
 	}
-	if e := ensureApplyHelper(root); e != nil {
+	if e := ensureApplyHelperWithCaps(root, nil); e != nil {
 		t.Fatal(e)
 	}
 	if b, _ := os.ReadFile(q2app); string(b) != applyHelperQ2app {
@@ -86,7 +101,7 @@ func TestEnsureApplyHelperRefusesLinks(t *testing.T) {
 	if e := os.Symlink(other, filepath.Join(root, ".toolbox-apply")); e != nil {
 		t.Fatal(e)
 	}
-	if ensureApplyHelper(root) == nil {
+	if ensureApplyHelperWithCaps(root, nil) == nil {
 		t.Fatal("followed a linked folder")
 	}
 	root = t.TempDir()
@@ -97,7 +112,7 @@ func TestEnsureApplyHelperRefusesLinks(t *testing.T) {
 	if e := os.Symlink(filepath.Join(other, "x"), filepath.Join(dir, "q2app")); e != nil {
 		t.Fatal(e)
 	}
-	if ensureApplyHelper(root) == nil {
+	if ensureApplyHelperWithCaps(root, nil) == nil {
 		t.Fatal("followed a linked q2app")
 	}
 	if _, e := os.Stat(filepath.Join(other, "x")); !os.IsNotExist(e) {
@@ -118,7 +133,7 @@ func TestApplyHelperLauncher(t *testing.T) {
 		t.Skip("no sh")
 	}
 	root := t.TempDir()
-	if e := ensureApplyHelper(root); e != nil {
+	if e := ensureApplyHelperWithCaps(root, nil); e != nil {
 		t.Fatal(e)
 	}
 	launcher := filepath.Join(root, ".toolbox-apply", "q2-toolbox-apply")

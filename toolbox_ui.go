@@ -5,7 +5,6 @@ import (
  "image/draw"
  "os"
  "path/filepath"
- "strings"
 )
 
 // Menu identifiers are stable; positions are presentation only.
@@ -143,7 +142,10 @@ func(s *store) loadCustomPreview(){
 }
 func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.customIndex{s.customIndex=i;s.customMessage="Centre: select; Back: menu";if !customApplicable(s.custom){s.customMessage="Preview only; activation pending"};s.loadCustomPreview()}}
 func directApplyAvailable(root string)bool{
- b,e:=os.ReadFile("/tmp/q2-addon.caps");if e!=nil{return false};for _,word:=range strings.Fields(string(b)){if word=="toolboxapply"{helper:=filepath.Join(root,".toolbox-apply","q2-toolbox-apply");st,e:=os.Stat(helper);return e==nil&&st.Mode().IsRegular()}};return false
+ b,e:=os.ReadFile(addonCapsPath);if e!=nil||!supportsToolboxApply(b){return false}
+ dir:=filepath.Join(root,applyHelperDir)
+ manifest,e:=os.ReadFile(filepath.Join(dir,"q2app"));if e!=nil||string(manifest)!=hiddenApplyHelperQ2app{return false}
+ st,e:=os.Lstat(filepath.Join(dir,"q2-toolbox-apply"));return e==nil&&st.Mode().IsRegular()
 }
 func(s *store) chooseCustom(){
  if s.customIndex<0||s.customIndex>=len(s.customItems){return}
