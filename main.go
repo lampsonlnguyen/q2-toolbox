@@ -28,6 +28,7 @@ type store struct {
  menuPage menuID; menuStack []menuFrame; menuExitPrompt, migrationChecked, settingsFromMenu bool
  homeMessage string
  home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA; fontCoverage string
+ fontScale bool; fontScaleIndex int; fontScaleMessage string
  bootDigest string; bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
  bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
  root,dir,cache string; c *http.Client; packs []pack
@@ -53,7 +54,7 @@ func (s *store) refresh(){
  s.start("CHECKING",func(ctx context.Context)result{p,e:=refresh(ctx,s.c,s.cache);return result{packs:p,err:e}})
 }
 func (s *store) requestThumb(){
- if s.home||s.custom!=""||s.busy!=""||s.confirm||s.settings{return};if s.tab==3{s.requestBootThumb();return}
+ if s.home||s.fontScale||s.custom!=""||s.busy!=""||s.confirm||s.settings{return};if s.tab==3{s.requestBootThumb();return}
  if s.gallery!=nil{s.requestGallery();return}
  rows:=s.rows();start:=s.index/2*2
  for i:=start;i<len(rows)&&i<start+2;i++{p:=rows[i];if isVirtual(p){continue};id:=key(p);if s.previews[id]!=nil||s.failed[id]{continue}
@@ -102,7 +103,7 @@ func (s *store) drawTabs(im *image.RGBA){
  }
 }
 func (s *store) draw(im *image.RGBA){
- if s.home{s.drawHome(im);return};if s.custom!=""{s.drawCustom(im);return};if s.settings{s.drawSettings(im);return};if s.gallery!=nil{s.drawGallery(im);return};if s.tab==3{s.drawBoot(im);return}
+ if s.home{s.drawHome(im);return};if s.fontScale{s.drawFontScale(im);return};if s.custom!=""{s.drawCustom(im);return};if s.settings{s.drawSettings(im);return};if s.gallery!=nil{s.drawGallery(im);return};if s.tab==3{s.drawBoot(im);return}
  titleBar(im,tr("Toolbox"));moreDots(im);s.drawTabs(im)
  rows:=s.rows();start:=s.index/2*2;foot:=rowsTop()+2*rowHeight
  if len(rows)==0{empty:="No wallpapers";if s.tab==2{empty="All packs are up to date"};rowFace().text(im,viewW/2,rowsTop(),300,2*rowHeight,alignCentre,tr(empty),ui.quiet)}
@@ -135,7 +136,7 @@ func drawCollection(im *image.RGBA,x,y int,p pack){
  for i:=0;i<4;i++{rect(im,x+30+i%2*18,y+24+i/2*17,15,14,ui.ink)}
 }
 func (s *store) handle(e event,w *wheelMotion)bool{
- if s.home{return s.handleHome(e,w)};if s.custom!=""{return s.handleCustom(e,w)};if s.settings{return s.handleSettings(e,w)};if s.gallery!=nil{return s.handleGallery(e,w)};if s.tab==3{return s.handleBoot(e,w)}
+ if s.home{return s.handleHome(e,w)};if s.fontScale{return s.handleFontScale(e,w)};if s.custom!=""{return s.handleCustom(e,w)};if s.settings{return s.handleSettings(e,w)};if s.gallery!=nil{return s.handleGallery(e,w)};if s.tab==3{return s.handleBoot(e,w)}
  if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{
   if s.busy!=""&&s.busy!="PREVIEW"{s.cancel();s.message="Cancelling…";return false};s.backHome();return false
  }

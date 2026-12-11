@@ -42,6 +42,7 @@ func applyCustomizations(root string)error{
  if e:=recoverOverlay(customTmp,ops);e!=nil{return fail(e)}
  for _,k:=range []customKind{customFont,customCJK,customBG,customCover,customLogo,customDots}{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
+ s.Desired[customKind("font-size")]=p.desired[customKind("font-size")]
  cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
  pictures,e:=prepareNativePicturesScoped(root,"/mnt/data",false);if e!=nil{return fail(e)}
  s.Phase="prepared";s.Error=""

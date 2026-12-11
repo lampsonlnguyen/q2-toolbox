@@ -30,7 +30,7 @@ Go only, CGO_ENABLED=0. One visible Toolbox app. No firmware changes without exp
 | --- | --- | --- |
 | Wallpapers / favourites / updates | Existing, tested | Device browsing, downloads, storage |
 | Lock screen exports | Existing, tested | Active lock screen is selected in firmware |
-| System and CJK fonts | M3 Go live previews, overlays and persistent CJK restore | Physical rendering and language pack conflicts |
+| System and CJK fonts | M3 plus adapted PR #6: streaming reads, 16 MiB fonts, five font sizes and persistent CJK restore | Physical rendering and language pack conflicts |
 | Now Playing background and default album art | Legacy overlay and seven artwork sizes | Native layout/theme compatibility, all hardware targets |
 | Page indicator colors | M5 scoped layout patch, independent restoration | Actual firmware layout variants |
 | Static boot logo | M4 native card source and restore | Card sync and cold boot |
@@ -54,3 +54,7 @@ Persistent backdrops applied by older betas are not silently changed. Restore th
 ## Historical validation
 
 M1–M5 were implemented and CI-tested in the larger v0.5.0-beta.1 beta. [Release build](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48707849444) passed; [M5 build](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48706688933) passed. These results do not establish physical-device acceptance or validate this scope-reduction commit.
+
+## PR #6 integration
+
+Font-size options, stream-based font selection/preview/migration and scrollbars are integrated into the current transaction engine. Preserve verified backups, firmware language-pack ownership, and five-category scope. Use the existing audited Go SFNT renderer with ReaderAt instead of the parallel handwritten rasterizer. Full streaming apply and on-device memory/performance validation remain outstanding. No firmware changes.

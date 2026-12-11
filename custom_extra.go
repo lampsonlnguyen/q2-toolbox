@@ -102,6 +102,7 @@ func prepareCustom(root string,k customKind,n string,save bool)error{
  spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return errors.New("Invalid asset or category")}
  if spec.class==classDots{pack,e:=selected(root,customIcons);if e!=nil{return e};_,e=selectedDots(root,n,pack);return e}
  if spec.class==classPack{_,e:=packAssets(root,k,n);return e}
+ if spec.class==classFont{path,e:=customAssetPath(root,k,n);if e!=nil{return e};return validateFontPath(k,path)}
  b,e:=readCustomAsset(root,k,n);if e!=nil{return e}
  out,e:=validateCustomBytes(k,n,b);if e!=nil||!save||spec.preparedName==""{return e}
  dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}

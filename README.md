@@ -12,7 +12,8 @@ Toolbox
 ├── Lock Screen
 ├── Fonts
 │   ├── System Font
-│   └── CJK Font
+│   ├── CJK Font
+│   └── Font Size (XL / L / Default / S / XS)
 ├── Now Playing
 │   ├── Background
 │   ├── Default Album Art
@@ -41,13 +42,15 @@ Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/r
 
 | Feature | SD card source | Behavior |
 | --- | --- | --- |
-| System Font | `.toolbox/fonts/` | Trusted TTF up to 8 MiB, actual font preview, temporary system font overlay, Stock restores |
+| System Font | `.toolbox/fonts/` | Trusted TTF up to 16 MiB, actual font preview, temporary system font overlay, Stock restores |
 | CJK Font | `.toolbox/cjk-fonts/` or fonts/ | TTF up to 16 MiB/64 tables, sample glyph coverage, persistent fallback at /mnt/data/q2-cjk.ttf, verified original backup and restore |
 | Now Playing Background | `.toolbox/backgrounds/` | PNG/JPEG, crop to 375×288, legacy overlay primarily for Minimal/Modern |
 | Default Album Art | `.toolbox/covers/` | PNG/JPEG, generates seven stock sizes for missing artwork |
 | Page Indicator Colors | Built-in presets or existing validated dots.txt palettes | Stock and independent colors; scoped layout patch retains other widgets and alpha |
 | Boot Logo | `.toolbox/boot-logos/` | 320×375 JPEG ≤512 KiB published to Q2Pod/boot/boot-logo.jpg; firmware syncs on card mount |
 | Boot Animation | `bootanimations/` | Online/local GIFs, 375×320, ≤512 KiB, ≤3 seconds, looping preview before selection |
+
+Font Size offers XL (130%), L (115%), Default (100% Q2-normalized metrics), S (90%) and XS (80%). Selecting a size adjusts private staged TTF copies; originals are unchanged. Without a saved size, custom font metrics are preserved. Stock + Default removes the system font overlay. Stock CJK restores the original owned fallback or leaves unmanaged fonts alone. A legacy mounted system font without a stock snapshot may require Stock + Default and apply before choosing a stock size. Font selection, previews and migration use bounded random-access/streamed file reads; apply retains existing bounded transactional byte buffers. Physical sizing and RAM usage remain unverified.
 
 Fonts share their libraries and retain independent selections. CJK fallback is for missing stock glyphs, not replacement of every glyph. Conflicting language packs block CJK activation. Use trusted fonts; structural validation cannot establish safety of every glyph. System font does not replace independent apps' baked fonts.
 

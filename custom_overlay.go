@@ -18,7 +18,7 @@ import (
 // from the target, never from a journal path supplied by the card.
 type overlayTarget struct { key, dst string; limit int }
 func overlayTargets() []overlayTarget {
- out:=[]overlayTarget{{"font.ttf",fontTarget,assetLimit},{"np.png",bgTarget,4*1024*1024},{"playing_page.bin",pageTarget,262144}}
+ out:=[]overlayTarget{{"font.ttf",fontTarget,fontAssetLimit},{"np.png",bgTarget,4*1024*1024},{"playing_page.bin",pageTarget,262144}}
  for _,c:=range coverSizes {out=append(out,overlayTarget{"cover-"+c.name+".png",filepath.Join(coverTargetDir,c.name+".png"),1024*1024})}
  return out
 }
@@ -92,7 +92,27 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
   n,e:=selected(root,k);if e!=nil{return p,e};p.desired[k]=n
  }
  var font,bg []byte
- if n:=p.desired[customFont];n!=""{b,e:=readCustomAsset(root,customFont,n);if e!=nil{return p,e};if e=fontData(b);e!=nil{return p,e};font=b}
+ scale,e:=selectedFontScale(root);if e!=nil{return p,e};p.desired[customKind("font-size")]=scale
+ if n:=p.desired[customFont];n!=""{
+  b,e:=readCustomAsset(root,customFont,n);if e!=nil{return p,e}
+  font,e=selectedScaledFont(root,customFont,b);if e!=nil{return p,e}
+  // A custom overlay may not supply a trustworthy stock baseline. A later stock-size change needs Stock/Default first.
+  on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e};if !on{if e=ops.check(fontTarget);e!=nil{return p,e};orig,e:=ops.read(fontTarget,fontAssetLimit);if e==nil&&fontData(orig)==nil{if e=atomicFile(filepath.Join(tmp,"original-font.ttf"),orig);e!=nil{return p,e}}}
+ }else if scale!=""{
+  on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e}
+  baseline:=filepath.Join(tmp,"original-font.ttf")
+  var b []byte
+  if on{
+   b,e=customRead(baseline,fontAssetLimit)
+   if os.IsNotExist(e){return p,errors.New("Select Stock and Default, apply, then choose a font size")}
+  }else{
+   if e=ops.check(fontTarget);e!=nil{return p,e}
+   b,e=ops.read(fontTarget,fontAssetLimit)
+   if e==nil{if e=fontData(b);e==nil{e=atomicFile(baseline,b)}}
+  }
+  if e!=nil{return p,e}
+  font,e=scaleFontBytes(customFont,b,scale);if e!=nil{return p,e}
+ }
  if n:=p.desired[customBG];n!=""{
   b,e:=readCustomAsset(root,customBG,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e}
   var out bytes.Buffer;if e=png.Encode(&out,backgroundScale(im,375,288));e!=nil{return p,e};bg=out.Bytes()

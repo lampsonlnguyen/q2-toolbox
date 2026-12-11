@@ -55,8 +55,14 @@ func importLegacyCustom(root string) error {
   for _,item:=range items{
    n:=item.Name();if !item.Type().IsRegular()||!customName(entry.k,n){continue}
    dst:=filepath.Join(customDir(root,entry.k),n)
-   limit:=assetLimit;if entry.k==customFont{limit=cjkFontLimit};b,e:=customRead(filepath.Join(dir,n),limit);if e!=nil{problems=append(problems,e);conflicts[n]=true;continue}
-   if entry.k==customFont{e=validateFontBytes(customCJK,b)}else{_,e=backgroundImage(b)}
+   src:=filepath.Join(dir,n)
+   if entry.k==customFont{
+    if e:=validateFontPath(customFont,src);e!=nil{problems=append(problems,e);conflicts[n]=true;continue}
+    if same,e:=filesEqual(dst,src,fontAssetLimit);e==nil{if !same{problems=append(problems,fmt.Errorf("Customizer asset conflicts: %s",n));conflicts[n]=true}}else if os.IsNotExist(e){if e=copyFileAtomic(src,dst,fontAssetLimit);e!=nil{problems=append(problems,e);conflicts[n]=true}}else{problems=append(problems,e);conflicts[n]=true}
+    continue
+   }
+   limit:=assetLimit;b,e:=customRead(src,limit);if e!=nil{problems=append(problems,e);conflicts[n]=true;continue}
+   _,e=backgroundImage(b)
    if e!=nil{problems=append(problems,fmt.Errorf("%s: %w",n,e));conflicts[n]=true;continue}
    if existing,e:=customRead(dst,limit);e==nil{if !bytes.Equal(existing,b){problems=append(problems,fmt.Errorf("Customizer asset conflicts: %s",n));conflicts[n]=true}}else if os.IsNotExist(e){if e=atomicFile(dst,b);e!=nil{problems=append(problems,e);conflicts[n]=true}}else{problems=append(problems,e);conflicts[n]=true}
   }
