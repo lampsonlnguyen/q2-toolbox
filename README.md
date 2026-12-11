@@ -60,7 +60,7 @@ For boot GIFs, Centre starts the looping preview, Centre again sets the animatio
 
 ## Controls
 
-Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations trigger an Apply or Keep pending confirmation. On compatible firmware Apply restarts Q2 Pod automatically; otherwise open Library → Apps → Apply Toolbox Changes. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
+Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations open a review that lists them, with Keep Pending first and Apply under it. Home rows show what each is set to, an orange dot marking a change not yet applied. While the apply helper runs it shows each change and its result. On compatible firmware Apply restarts Q2 Pod automatically; otherwise open Library → Apps → Apply Toolbox Changes. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
 
 ## Storage and migration
 

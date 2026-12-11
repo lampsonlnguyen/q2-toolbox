@@ -8,6 +8,8 @@ import (
  "os"
  "path/filepath"
  "testing"
+
+ "golang.org/x/image/font/gofont/goregular"
 )
 
 func selectMenuID(t *testing.T,s *store,id menuID){
@@ -87,4 +89,24 @@ func TestSharedAssetCollisionPreservesLocalSelection(t *testing.T){
  for _,k:=range []customKind{customBG,customBackdrop}{
   path,e:=customAssetPath(root,k,"same.png");if e!=nil||path!=filepath.Join(customDir(root,k),"same.png"){t.Fatal("existing selection changed",k,path,e)}
  }
+}
+func TestHomeStatesAndReview(t *testing.T){
+ root:=t.TempDir();if e:=initCustom(root);e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(customDir(root,customFont),"Inter.ttf"),goregular.TTF,0600);e!=nil{t.Fatal(e)}
+ if e:=saveSelection(root,customFont,"Inter.ttf");e!=nil{t.Fatal(e)}
+ s:=&store{home:true,root:root,customDirty:true};fonts:=toolboxMenus[menuRoot][2];st:=readCustomStatus(root)
+ if v,p:=s.rowState(fonts,st);v!="Inter"||!p{t.Fatal("unapplied font",v,p)}
+ if v,p:=s.rowState(toolboxMenus[menuRoot][4],st);v!="Stock"||p{t.Fatal("stock startup",v,p)}
+ if len(pendingKinds(root,st))!=1{t.Fatal("one change")}
+ st.LastApplied=map[customKind]string{customFont:"Inter.ttf"};if _,p:=s.rowState(fonts,st);p||len(pendingKinds(root,st))!=0{t.Fatal("applied font still pending")}
+ if e:=saveFontScale(root,"large");e!=nil{t.Fatal(e)}
+ if v,p:=s.rowState(fonts,st);v!="2 set"||!p{t.Fatal("font and size",v,p)}
+ if ks:=pendingKinds(root,st);len(ks)!=1||ks[0]!=fontSizeKey{t.Fatal("size pending",ks)}
+ if title,v:=pendingLabel(root,fontSizeKey);title!="Font Size"||v!="Large"{t.Fatal("size label",title,v)}
+ st.LastApplied[fontSizeKey]="large";if _,p:=s.rowState(fonts,st);p{t.Fatal("applied size still pending")}
+ // Back opens the review on Keep Pending; a touch on its second row applies.
+ s.press(keyReturn);if !s.menuExitPrompt||s.confirmRow!=0{t.Fatal("review opens on Keep Pending")}
+ y:=reviewChoices(len(pendingKinds(root,readCustomStatus(root))))+38+5;s.handle(event{kind:'t',act:'d',x:100,y:y},&wheelMotion{});s.handle(event{kind:'t',act:'u',x:100,y:y},&wheelMotion{})
+ if s.menuExitPrompt||s.homeMessage!=applyHelperMessage{t.Fatal("touch Apply",s.menuExitPrompt,s.homeMessage)}
+ if w:=sans14.width(applyHelperMessage);w>viewW-36-15-12{t.Fatal("helper message too wide for the strip",w)}
 }
