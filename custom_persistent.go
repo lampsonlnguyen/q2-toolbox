@@ -83,6 +83,7 @@ func reconcileReceipt(path string,r persistentReceipt,actual persistentVersion)(
 func changePersistent(dataDir,name string,desired []byte)error{
  target,receipt,limit,e:=persistentPaths(dataDir,name);if e!=nil{return e}
  if desired!=nil&&(len(desired)==0||len(desired)>limit){return errors.New("invalid persistent asset size")}
+ lock,e:=lockCustomEngine(filepath.Dir(receipt));if e!=nil{return e};defer lock.Close()
  original,actual,e:=readPersistent(target,limit);if e!=nil{return e}
  r,e:=loadReceipt(receipt,limit);exists:=e==nil
  if e!=nil&&!os.IsNotExist(e){return e}

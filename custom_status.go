@@ -4,6 +4,8 @@ import (
  "encoding/json"
  "errors"
  "path/filepath"
+ "os"
+ "syscall"
  "time"
 )
 
@@ -35,6 +37,7 @@ func applyCustomizations(root string)error{
  }
  if e:=safeDir(customTmp);e!=nil{return fail(e)}
  if e:=os.Chmod(customTmp,0700);e!=nil{return fail(e)}
+ lock,e:=lockCustomEngine(customTmp);if e!=nil{return fail(e)};defer lock.Close()
  ops:=linuxOverlay{}
  if e:=recoverOverlay(customTmp,ops);e!=nil{return fail(e)}
  for _,k:=range allCustomKinds{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
@@ -44,4 +47,11 @@ func applyCustomizations(root string)error{
  if e=executeOverlay(customTmp,p,ops);e!=nil{return fail(e)}
  s.Phase="applied";s.LastApplied=p.desired
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)};return nil
+}
+
+// Only one privileged apply transaction may own the shared staging area.
+func lockCustomEngine(dir string)(*os.File,error){
+ f,e:=os.OpenFile(filepath.Join(dir,"apply.lock"),os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW,0600);if e!=nil{return nil,e}
+ st,e:=f.Stat();if e!=nil||!st.Mode().IsRegular(){f.Close();return nil,errors.New("invalid engine lock")}
+ if e=syscall.Flock(int(f.Fd()),syscall.LOCK_EX|syscall.LOCK_NB);e!=nil{f.Close();return nil,errors.New("another customization transaction is running")};return f,nil
 }

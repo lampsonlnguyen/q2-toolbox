@@ -86,14 +86,16 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 ## Phase 2 — Unified Go apply/restore engine
 
-**Progress:** the current font/background/cover paths now use one transaction with preflight, bounded staging, mount ownership checks, rollback to previous overlays and recovery of interrupted transactions. The card records desired/prepared/last-applied/failed state. A separate reusable persistent-file backup/restore primitive is implemented with content/mode receipts, but not yet connected to feature-specific firmware operations. Pack planning reserves dedicated image targets; pack application and combined page-dot patching remain Phase 3 work. CI and hardware verification are separate.
+**Progress:** the current font/background/cover paths now use one transaction with preflight, bounded staging, mount ownership checks, rollback to previous overlays and recovery of interrupted transactions. The card records desired/prepared/last-applied/failed state. A separate reusable persistent-file backup/restore primitive is implemented with content/mode receipts, but not yet connected to feature-specific firmware operations. Pack planning reserves dedicated image targets; pack application and combined page-dot patching remain Phase 3 work. Transaction locking and a 32 MiB staged-plan limit are included. CI and hardware verification are separate.
 
 - [x] Define desired, prepared, applied and failed states with durable pending selections, structured errors and an explicit apply plan. Preflight all assets/targets and stage atomically before mutation; record ownership and recover interrupted operations.
-- [ ] Centralize temporary bind mounts (font, covers, background, icon/charging assets) and persistent overrides (CJK, theme assets, logo, language). Use allowlisted targets, regular-file checks, bounded sizes, symlink/path-traversal protection, ownership checks and rollback.
+- [x] Centralize existing font, cover and background bind mounts in a locked transaction engine with allowlisted targets, preflight, bounded staging and rollback.
+- [ ] Wire icon/charging and persistent override features to the shared engine after firmware-specific checks.
 - [x] Implement reusable persistent-file backup/restore primitive with original bytes/mode/absence, verified receipts and interrupted-write reconciliation; refuse external changes. SD removal alone does not restore persistent /mnt/data changes.
 - [ ] Connect that primitive to feature-specific firmware operations and verify on hardware.
 - [ ] Share one layout patching pipeline between Now Playing background and page indicator colors; avoid mounting the same layout twice, preserve children/translations and reject unknown layouts.
-- [ ] Resolve overlapping asset destinations deterministically (explicit cover/charging/background choices take priority over a general icon pack); reject unresolved conflicts. Track at least 512 mounts where resources allow; test memory and cleanup.
+- [x] Add pack planning with reserved background/cover/charging destinations, duplicate-target rejection and capacity for 512 icon assets alongside dedicated targets.
+- [ ] Validate the full pack lifecycle and memory/cleanup on the Q2; integrate the planner with actual icon/charging apply operations.
 - [x] Reuse one Go executable for the app and internal apply mode. Keep Wi-Fi downloads separate from privileged takeover work. No new firmware changes in this phase.
 
 ## Phase 3 — Finish every Customizer feature in Go

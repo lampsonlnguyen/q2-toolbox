@@ -48,7 +48,9 @@ func (p *overlayPlan) add(key string,data []byte)error{
  t,ok:=overlayByKey(key);if !ok{return fmt.Errorf("unregistered overlay %s",key)}
  if data!=nil&&(len(data)==0||len(data)>t.limit){return fmt.Errorf("invalid overlay size: %s",key)}
  if len(p.changes)>=1060{return errors.New("overlay limit exceeded")}
- for _,c:=range p.changes{old,_:=overlayByKey(c.key);if old.dst==t.dst{return fmt.Errorf("duplicate overlay target: %s",t.dst)}}
+ total:=len(data)
+ for _,c:=range p.changes{total+=len(c.data);old,_:=overlayByKey(c.key);if old.dst==t.dst{return fmt.Errorf("duplicate overlay target: %s",t.dst)}}
+ if total>32*1024*1024{return errors.New("overlay data exceeds 32 MiB")}
  p.changes=append(p.changes,overlayChange{key,data});return nil
 }
 // Backend is injectable: host tests exercise the real journal and staging
@@ -171,7 +173,9 @@ func executeOverlay(tmp string,p overlayPlan,ops overlayOps)error{
  defer func(){if !published{_ = os.RemoveAll(dir)}}()
  j:=overlayJournal{Version:1}
  seen:=map[string]bool{}
+ total:=0
  for _,c:=range p.changes{
+  total+=len(c.data);if total>32*1024*1024{return errors.New("overlay data exceeds 32 MiB")}
   t,ok:=overlayByKey(c.key);if !ok||seen[t.dst]||len(p.changes)>1060||len(c.data)>t.limit||(c.data!=nil&&len(c.data)==0){return errors.New("invalid overlay plan")}
   seen[t.dst]=true
   src:=filepath.Join(tmp,c.key)
@@ -188,6 +192,7 @@ func executeOverlay(tmp string,p overlayPlan,ops overlayOps)error{
  for _,v:=range j.Entries{
   t,_:=overlayByKey(v.Key);src:=filepath.Join(tmp,v.Key);on,e:=ops.owned(src,t.dst);if e!=nil{return e};if on!=v.WasMounted{return errors.New("mount changed during staging")}
   if e=ops.check(t.dst);e!=nil{return e}
+  if v.WasMounted{b,e:=customRead(src,t.limit);if e!=nil||digestBytes(b)!=v.OldHash{return errors.New("previous overlay changed during staging")}}
   if v.WantMounted{b,e:=customRead(filepath.Join(dir,"new-"+v.Key),t.limit);if e!=nil||digestBytes(b)!=v.NewHash{return errors.New("staged asset changed")}}
  }
  data,e:=json.Marshal(j);if e!=nil{return e};if e=atomicFile(filepath.Join(dir,"plan.json"),data);e!=nil{return e};published=true

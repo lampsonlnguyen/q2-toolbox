@@ -101,3 +101,14 @@ func TestPersistentInterruptedReceipt(t *testing.T){
  if e=changePersistent(dir,name,nil);e!=nil{t.Fatal(e)}
  if _,e=os.Stat(target);!os.IsNotExist(e){t.Fatal("restore interrupted transaction",e)}
 }
+
+func TestEngineLockAndLargePackPlan(t *testing.T){
+ dir:=t.TempDir();f,e:=lockCustomEngine(dir);if e!=nil{t.Fatal(e)}
+ if other,e:=lockCustomEngine(dir);e==nil{other.Close();t.Fatal("concurrent transaction accepted")}
+ f.Close();f,e=lockCustomEngine(dir);if e!=nil{t.Fatal(e)};f.Close()
+ p:=overlayPlan{}
+ for _,v:=range overlayTargets(){if e:=p.add(v.key,nil);e!=nil{t.Fatal(e)}}
+ icons:=make([]packAsset,512);for i:=range icons{icons[i]=packAsset{fmt.Sprintf("icon_%d.png",i),[]byte("test")}}
+ charge:=make([]packAsset,12);for i:=range charge{charge[i]=packAsset{fmt.Sprintf("big_charge%d.png",i+1),[]byte("test")}}
+ if e:=addPackOverlays(&p,icons,charge);e!=nil||len(p.changes)!=534{t.Fatal("512-asset pack plus dedicated targets",len(p.changes),e)}
+}
