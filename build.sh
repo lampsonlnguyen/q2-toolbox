@@ -23,4 +23,4 @@ mkdir -p "$helper"
 cp card/apply-q2app "$helper/q2app"
 cp card/q2-toolbox-apply "$helper/q2-toolbox-apply"
 chmod 755 "$helper/q2-toolbox-apply"
-(cd dist && rm -f toolbox.zip toolbox-apply.zip && zip -qr toolbox.zip .toolbox .toolbox-apply && zip -qr toolbox-apply.zip .toolbox-apply)
+(cd dist && rm -f toolbox.zip && zip -qr toolbox.zip .toolbox .toolbox-apply)

@@ -84,7 +84,7 @@ python3 -m unittest discover -s tools -p 'test_*.py'
 sh build.sh
 ```
 
-Outputs dist/toolbox.zip and dist/toolbox-apply.zip. The binary is static Go (CGO_ENABLED=0), Linux MIPS little-endian soft-float with the NaN-2008 ELF flag. GitHub Actions verifies the build and packages. Actual rendering and reboot behavior still require physical Q2 testing.
+Outputs dist/toolbox.zip (the card app plus the hidden .toolbox-apply/ helper). The binary is static Go (CGO_ENABLED=0), Linux MIPS little-endian soft-float with the NaN-2008 ELF flag. GitHub Actions verifies the build and packages. Actual rendering and reboot behavior still require physical Q2 testing.
 
 ## Attribution
 

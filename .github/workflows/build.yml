@@ -20,14 +20,13 @@ jobs:
       - run: go test -race ./...
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       - run: sh build.sh
-      - run: unzip -t dist/toolbox.zip && unzip -t dist/toolbox-apply.zip && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
+      - run: unzip -t dist/toolbox.zip && unzip -l dist/toolbox.zip .toolbox-apply/q2app .toolbox-apply/q2-toolbox-apply && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
       - run: python3 tools/q2_elf.py --check dist/.toolbox/q2-toolbox dist/toolbox.zip
       - uses: actions/upload-artifact@v4
         with:
           name: toolbox-card
           path: |
             dist/toolbox.zip
-            dist/toolbox-apply.zip
   release:
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.6.0-beta.1')
     needs: build
@@ -57,4 +56,4 @@ jobs:
           if [[ "$tag" == v0.6.0-beta.1 ]]; then
             notes="Simplified Go Toolbox with five categories: Wallpapers, Lock Screen, Fonts, Now Playing, Startup Screen. Removes Appearance, Languages, Charging Animation and standalone Settings. Retains page indicator colors and wallpaper-browser storage tools. Back out of Toolbox to confirm pending changes. Download toolbox.zip (includes hidden helper) and extract to the microSD root. Before upgrading, restore any previously applied list backdrop using the old beta with its original theme selected; existing persistent backdrops and backup files are not deleted. Physical-device testing remains pending."
           fi
-          gh release create "$tag" "${flags[@]}" dist/toolbox.zip dist/toolbox-apply.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
+          gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
