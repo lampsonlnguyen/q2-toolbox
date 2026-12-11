@@ -10,12 +10,26 @@ import (
 
 // The App Store unpacks only .toolbox/, but the firmware finds takeover apps
 // only as folders in the card root. So Toolbox writes its apply helper,
-// .toolbox-apply/, itself at every start. Its row in Library > Apps hands the
-// device over (takeover=1): Q2 Pod stops, the helper applies as root, and Q2 Pod
-// starts again. Power > Boot to can run it at every power-on as well.
+// .toolbox-apply/, itself at every start. Capable firmware invokes the hidden
+// helper when Toolbox exits with status 82; old firmware uses a visible row.
+// Power > Boot to can run either form at every power-on as well.
 const applyHelperDir = ".toolbox-apply"
-// row=library puts it in Library > Apps; without it the firmware lists it on Streaming.
+// The visible manifest is the compatibility fallback for older firmware.
 const applyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\n"
+const hiddenApplyHelperQ2app = applyHelperQ2app + "hidden=1\n"
+const addonCapsPath = "/tmp/q2-addon.caps"
+
+func supportsToolboxApply(caps []byte) bool {
+	for _, word := range strings.Fields(string(caps)) {
+		if word == "toolboxapply" { return true }
+	}
+	return false
+}
+
+func applyHelperManifest(caps []byte) string {
+	if supportsToolboxApply(caps) { return hiddenApplyHelperQ2app }
+	return applyHelperQ2app
+}
 const applyHelperMessage = "Library > Apps > Apply Toolbox Changes"
 
 // applyHelperScript is the launcher. Store removal deletes only .toolbox/, so a
@@ -36,6 +50,11 @@ func applyHelperScript(root string) (string, error) {
 // ensureApplyHelper writes the helper's launcher, then its q2app (which makes
 // the firmware list it), rewriting only what differs.
 func ensureApplyHelper(root string) error {
+	caps, _ := os.ReadFile(addonCapsPath)
+	return ensureApplyHelperWithCaps(root, caps)
+}
+
+func ensureApplyHelperWithCaps(root string, caps []byte) error {
 	script, e := applyHelperScript(root)
 	if e != nil {
 		return e
@@ -47,7 +66,7 @@ func ensureApplyHelper(root string) error {
 	if e = helperFile(filepath.Join(dir, "q2-"+applyHelperDir[1:]), []byte(script), 0755); e != nil {
 		return e
 	}
-	return helperFile(filepath.Join(dir, "q2app"), []byte(applyHelperQ2app), 0644)
+	return helperFile(filepath.Join(dir, "q2app"), []byte(applyHelperManifest(caps)), 0644)
 }
 
 func helperFile(path string, want []byte, mode os.FileMode) error {
