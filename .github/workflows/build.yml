@@ -29,7 +29,7 @@ jobs:
             dist/toolbox.zip
             dist/toolbox-apply.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.5.0-beta.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.6.0-beta.1')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -44,7 +44,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.5.0-beta.1; fi
+          if [ "$tag" = main ]; then tag=v0.6.0-beta.1; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
           notes="Q2 Toolbox card app. Physical-device retest required."
@@ -53,5 +53,8 @@ jobs:
           fi
           if [[ "$tag" == v0.5.0-beta.1 ]]; then
             notes="Go-only Toolbox M1–M5 beta: grouped menus, shared asset libraries, transactional customization and rollback, live font previews and CJK fallback, native boot logo and installed-theme list backdrop, icon packs and page-indicator colors. Download toolbox.zip and extract to the microSD root (includes the hidden apply helper). Physical-device testing is pending. Charging animation activation and removal of the redundant language selector are not included. A compatible installed theme is required for list backdrops; restore older background overlays to Stock before applying custom dots."
+          fi
+          if [[ "$tag" == v0.6.0-beta.1 ]]; then
+            notes="Simplified Go Toolbox with five categories: Wallpapers, Lock Screen, Fonts, Now Playing, Startup Screen. Removes Appearance, Languages, Charging Animation and standalone Settings. Retains page indicator colors and wallpaper-browser storage tools. Back out of Toolbox to confirm pending changes. Download toolbox.zip (includes hidden helper) and extract to the microSD root. Before upgrading, restore any previously applied list backdrop using the old beta with its original theme selected; existing persistent backdrops and backup files are not deleted. Physical-device testing remains pending."
           fi
           gh release create "$tag" "${flags[@]}" dist/toolbox.zip dist/toolbox-apply.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
