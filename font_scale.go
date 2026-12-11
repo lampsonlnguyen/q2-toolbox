@@ -19,7 +19,6 @@ const (
 	copyChunkBytes    = 32 * 1024
 )
 
-var cjkFontTarget = "/mnt/data/q2-cjk.ttf"
 
 type fontScaleOption struct {
 	id    string
@@ -84,61 +83,13 @@ func saveFontScale(root, id string) error {
 }
 
 // validateFontFile checks size bounds and SFNT table directory without loading the whole TTF into RAM.
-func validateFontFile(path string, limit int64) (int64, error) {
-	st, e := os.Lstat(path)
-	if e != nil {
-		return 0, e
-	}
-	if !st.Mode().IsRegular() || st.Size() < 1 || st.Size() > limit {
-		return 0, errors.New("Invalid or oversized file")
-	}
-	f, e := os.Open(path)
-	if e != nil {
-		return 0, e
-	}
-	defer f.Close()
-	var hdr [12]byte
-	if _, e := io.ReadFull(f, hdr[:]); e != nil {
-		return 0, errors.New("Expected TrueType font")
-	}
-	ver := binary.BigEndian.Uint32(hdr[:4])
-	if ver != 0x00010000 && ver != 0x74727565 {
-		return 0, errors.New("Expected TrueType font")
-	}
-	n := int(binary.BigEndian.Uint16(hdr[4:6]))
-	if n < 1 || n > 256 || int64(12+16*n) > st.Size() {
-		return 0, errors.New("Invalid font directory")
-	}
-	dir := make([]byte, 16*n)
-	if _, e := io.ReadFull(f, dir); e != nil {
-		return 0, errors.New("Invalid font directory")
-	}
-	required := map[string]bool{
-		"cmap": false, "head": false, "hhea": false,
-		"hmtx": false, "maxp": false, "loca": false, "glyf": false,
-	}
-	for i := 0; i < n; i++ {
-		p := dir[16*i:]
-		off := uint64(binary.BigEndian.Uint32(p[8:12]))
-		size := uint64(binary.BigEndian.Uint32(p[12:16]))
-		if off+size > uint64(st.Size()) {
-			return 0, errors.New("Invalid font table")
-		}
-		tag := string(p[:4])
-		if _, ok := required[tag]; ok && size > 0 {
-			required[tag] = true
-		}
-	}
-	for _, ok := range required {
-		if !ok {
-			return 0, errors.New("Missing TrueType table")
-		}
-	}
-	return st.Size(), nil
+func validateFontFile(path string, limit int64) (int64,error) {
+ f,size,e:=openFontSource(path,limit);if e!=nil{return 0,e};defer f.Close()
+ _,_,e=validatedFontReader(customFont,f,size);return size,e
 }
 
 func copyFileAtomic(src, dst string, limit int64) error {
-	in, e := os.Open(src)
+	in, _, e := openFontSource(src,limit)
 	if e != nil {
 		return e
 	}
@@ -151,6 +102,7 @@ func copyFileAtomic(src, dst string, limit int64) error {
 	defer os.Remove(tmpName)
 	buf := make([]byte, copyChunkBytes)
 	n, e := io.CopyBuffer(tmp, io.LimitReader(in, limit+1), buf)
+	if e==nil{e=tmp.Sync()}
 	ce := tmp.Close()
 	if e != nil {
 		return e
@@ -214,7 +166,7 @@ func filesEqual(a, b string, limit int64) (bool, error) {
 func checkDirSpace(dir string, need, headroom int64, msg string) error {
 	var st syscall.Statfs_t
 	if e := syscall.Statfs(dir, &st); e != nil {
-		return nil
+		return e
 	}
 	avail := int64(st.Bavail) * int64(st.Bsize)
 	if avail < need+headroom {
@@ -290,212 +242,38 @@ func computeScaledMetrics(upm, origAsc, origDesc int, scaleID string) (int16, in
 	return newAsc, newDesc, nil
 }
 
-// patchFontMetricsFile adjusts hhea and OS/2 vertical metrics in-place on a copy
-// so desktop fonts render at Q2-native or user-selected scale without touching glyf.
-func patchFontMetricsFile(path, scaleID string) error {
-	if _, ok := fontScaleByID(scaleID); !ok {
-		return errors.New("Invalid font size")
-	}
-	f, e := os.OpenFile(path, os.O_RDWR, 0)
-	if e != nil {
-		return e
-	}
-	defer f.Close()
-	st, e := f.Stat()
-	if e != nil {
-		return e
-	}
-	var hdr [12]byte
-	if _, e := f.ReadAt(hdr[:], 0); e != nil {
-		return errors.New("Expected TrueType font")
-	}
-	n := int(binary.BigEndian.Uint16(hdr[4:6]))
-	if n < 1 || n > 256 || int64(12+16*n) > st.Size() {
-		return errors.New("Invalid font directory")
-	}
-	dir := make([]byte, 16*n)
-	if _, e := f.ReadAt(dir, 12); e != nil {
-		return errors.New("Invalid font directory")
-	}
-	type tblRef struct {
-		idx int
-		off int64
-		len int64
-		ok  bool
-	}
-	var headT, hheaT, os2T tblRef
-	for i := 0; i < n; i++ {
-		p := dir[16*i:]
-		ref := tblRef{
-			idx: i,
-			off: int64(binary.BigEndian.Uint32(p[8:12])),
-			len: int64(binary.BigEndian.Uint32(p[12:16])),
-			ok:  true,
-		}
-		switch string(p[:4]) {
-		case "head":
-			headT = ref
-		case "hhea":
-			hheaT = ref
-		case "OS/2":
-			os2T = ref
-		}
-	}
-	if !headT.ok || headT.len < 54 || !hheaT.ok || hheaT.len < 36 {
-		return errors.New("Missing TrueType table")
-	}
-	var upmBuf [2]byte
-	if _, e := f.ReadAt(upmBuf[:], headT.off+18); e != nil {
-		return e
-	}
-	upm := int(binary.BigEndian.Uint16(upmBuf[:]))
-	var hheaBuf [4]byte
-	if _, e := f.ReadAt(hheaBuf[:], hheaT.off+4); e != nil {
-		return e
-	}
-	origAsc := int(int16(binary.BigEndian.Uint16(hheaBuf[0:2])))
-	origDesc := int(int16(binary.BigEndian.Uint16(hheaBuf[2:4])))
-
-	newAsc, newDesc, e := computeScaledMetrics(upm, origAsc, origDesc, scaleID)
-	if e != nil {
-		return e
-	}
-
-	// Patch hhea ascent/descent
-	binary.BigEndian.PutUint16(hheaBuf[0:2], uint16(newAsc))
-	binary.BigEndian.PutUint16(hheaBuf[2:4], uint16(newDesc))
-	if _, e := f.WriteAt(hheaBuf[:], hheaT.off+4); e != nil {
-		return e
-	}
-
-	// Patch OS/2 usWinAscent/usWinDescent if present
-	patchedOS2 := false
-	if os2T.ok && os2T.len >= 78 {
-		var winBuf [4]byte
-		binary.BigEndian.PutUint16(winBuf[0:2], uint16(newAsc))
-		binary.BigEndian.PutUint16(winBuf[2:4], uint16(-newDesc))
-		if _, e := f.WriteAt(winBuf[:], os2T.off+74); e != nil {
-			return e
-		}
-		patchedOS2 = true
-	}
-
-	// Zero head.checkSumAdjustment before recomputing table and file checksums
-	var zero4 [4]byte
-	if _, e := f.WriteAt(zero4[:], headT.off+8); e != nil {
-		return e
-	}
-
-	updateDirSum := func(t tblRef) error {
-		sum, e := sfntChecksum(f, t.off, t.len)
-		if e != nil {
-			return e
-		}
-		var b [4]byte
-		binary.BigEndian.PutUint32(b[:], sum)
-		_, e = f.WriteAt(b[:], int64(12+16*t.idx+4))
-		return e
-	}
-	if e := updateDirSum(hheaT); e != nil {
-		return e
-	}
-	if patchedOS2 {
-		if e := updateDirSum(os2T); e != nil {
-			return e
-		}
-	}
-	if e := updateDirSum(headT); e != nil {
-		return e
-	}
-
-	total, e := sfntChecksum(f, 0, st.Size())
-	if e != nil {
-		return e
-	}
-	var adj [4]byte
-	binary.BigEndian.PutUint32(adj[:], uint32(0xB1B0AFBA)-total)
-	if _, e := f.WriteAt(adj[:], headT.off+8); e != nil {
-		return e
-	}
-	return f.Close()
+func fontScaleConfigured(root string)(bool,error){
+ _,e:=os.Lstat(fontScalePath(root));if os.IsNotExist(e){return false,nil};return e==nil,e
 }
-
-// applyFontFile streams src into customTmp, patches metrics if configured, and bind-mounts it.
-func applyFontFile(root, srcPath string, size int64) error {
-	if e := checkTmpSpace(customTmp, size); e != nil {
-		return e
-	}
-	scaleID, e := selectedFontScale(root)
-	if e != nil {
-		return e
-	}
-	dst := filepath.Join(customTmp, "font.ttf")
-	if e := detachOwned(dst, fontTarget); e != nil {
-		return e
-	}
-	tmp, e := os.CreateTemp(customTmp, ".font-")
-	if e != nil {
-		return e
-	}
-	tmpName := tmp.Name()
-	tmp.Close()
-	defer os.Remove(tmpName)
-	if e := copyFileAtomic(srcPath, tmpName, fontAssetLimit); e != nil {
-		return e
-	}
-	if e := patchFontMetricsFile(tmpName, scaleID); e != nil {
-		return e
-	}
-	if e := os.Rename(tmpName, dst); e != nil {
-		return e
-	}
-	return syscall.Mount(dst, fontTarget, "", syscall.MS_BIND, "")
+func sumFontBytes(b []byte)uint32{
+ var sum uint32
+ for len(b)>=4{sum+=binary.BigEndian.Uint32(b);b=b[4:]}
+ if len(b)>0{var tail [4]byte;copy(tail[:],b);sum+=binary.BigEndian.Uint32(tail[:])}
+ return sum
 }
-
-// applyCJKFont installs the selected CJK font persistently to /mnt/data/q2-cjk.ttf
-// using streaming copy and the active Font Size scale, or removes it for Stock.
-func applyCJKFont(root string) error {
-	n, e := selected(root, customCJK)
-	if e != nil {
-		return e
-	}
-	if n == "" {
-		if e := os.Remove(cjkFontTarget); e != nil && !os.IsNotExist(e) {
-			return e
-		}
-		return nil
-	}
-	srcPath, e := customAssetPath(root, customCJK, n)
-	if e != nil {
-		return e
-	}
-	sz, e := validateFontFile(srcPath, fontAssetLimit)
-	if e != nil {
-		return e
-	}
-	dir := filepath.Dir(cjkFontTarget)
-	if e := safeDir(dir); e != nil {
-		return e
-	}
-	if e := checkDirSpace(dir, sz, dataHeadroomBytes, "Not enough space in /mnt/data for CJK font"); e != nil {
-		return e
-	}
-	scaleID, e := selectedFontScale(root)
-	if e != nil {
-		return e
-	}
-	tmp, e := os.CreateTemp(dir, ".cjk-")
-	if e != nil {
-		return e
-	}
-	tmpName := tmp.Name()
-	tmp.Close()
-	defer os.Remove(tmpName)
-	if e := copyFileAtomic(srcPath, tmpName, fontAssetLimit); e != nil {
-		return e
-	}
-	if e := patchFontMetricsFile(tmpName, scaleID); e != nil {
-		return e
-	}
-	return os.Rename(tmpName, cjkFontTarget)
+// Rewrite only private staged bytes, after complete validation. No mount
+// or persistent file is touched here. The existing engines own all writes.
+func scaleFontBytes(k customKind,b []byte,id string)([]byte,error){
+ if _,e:=validatedFont(k,b);e!=nil{return nil,e}
+ n:=int(binary.BigEndian.Uint16(b[4:]));type tbl struct{idx,off,size int};tabs:=map[string]tbl{}
+ for i:=0;i<n;i++{r:=b[12+16*i:];tabs[string(r[:4])]=tbl{i,int(binary.BigEndian.Uint32(r[8:])),int(binary.BigEndian.Uint32(r[12:]))}}
+ head,hhea:=tabs["head"],tabs["hhea"]
+ asc,desc,e:=computeScaledMetrics(int(binary.BigEndian.Uint16(b[head.off+18:])),int(int16(binary.BigEndian.Uint16(b[hhea.off+4:]))),int(int16(binary.BigEndian.Uint16(b[hhea.off+6:]))),id);if e!=nil{return nil,e}
+ if int(asc)-int(desc)<256{return nil,errors.New("Scaled font metrics below firmware minimum")}
+ // Directory validation rejects overlapping tables; it is safe to edit.
+ binary.BigEndian.PutUint16(b[hhea.off+4:],uint16(asc));binary.BigEndian.PutUint16(b[hhea.off+6:],uint16(desc))
+ binary.BigEndian.PutUint32(b[head.off+8:],0)
+ update:=func(t tbl){binary.BigEndian.PutUint32(b[12+16*t.idx+4:],sumFontBytes(b[t.off:t.off+t.size]))}
+ if t,ok:=tabs["OS/2"];ok&&t.size>=78{
+  binary.BigEndian.PutUint16(b[t.off+74:],uint16(asc));binary.BigEndian.PutUint16(b[t.off+76:],uint16(-desc));update(t)
+ }
+ update(head);update(hhea)
+ binary.BigEndian.PutUint32(b[head.off+8:],uint32(0xB1B0AFBA)-sumFontBytes(b))
+ if e:=validateFontBytes(k,b);e!=nil{return nil,e};return b,nil
+}
+func selectedScaledFont(root string,k customKind,b []byte)([]byte,error){
+ id,e:=selectedFontScale(root);if e!=nil{return nil,e}
+ configured,e:=fontScaleConfigured(root);if e!=nil{return nil,e}
+ if !configured{return b,validateFontBytes(k,b)}
+ return scaleFontBytes(k,b,id)
 }

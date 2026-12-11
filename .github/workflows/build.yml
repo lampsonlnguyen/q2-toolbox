@@ -20,16 +20,15 @@ jobs:
       - run: go test -race ./...
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       - run: sh build.sh
-      - run: unzip -t dist/toolbox.zip && unzip -t dist/toolbox-apply.zip && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
+      - run: unzip -t dist/toolbox.zip && ! unzip -Z1 dist/toolbox.zip | grep -v '^\.toolbox/' && file dist/.toolbox/q2-toolbox | grep -E 'ELF 32-bit LSB.*MIPS'
       - run: python3 tools/q2_elf.py --check dist/.toolbox/q2-toolbox dist/toolbox.zip
       - uses: actions/upload-artifact@v4
         with:
           name: toolbox-card
           path: |
             dist/toolbox.zip
-            dist/toolbox-apply.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.4.0-beta.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.6.1')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -44,11 +43,23 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.4.0-beta.1; fi
+          if [ "$tag" = main ]; then tag=v0.6.1; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
           notes="Q2 Toolbox card app. Physical-device retest required."
           if [[ "$tag" == v0.4.0-beta.1 ]]; then
             notes="Boot Animations now plays a full-screen preview after download. Default Album Art generates seven firmware cover sizes from a PNG or JPEG. Extract both ZIPs to the microSD root to test both features. Physical-device validation is pending."
           fi
-          gh release create "$tag" "${flags[@]}" dist/toolbox.zip dist/toolbox-apply.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
+          if [[ "$tag" == v0.5.0-beta.1 ]]; then
+            notes="Go-only Toolbox M1–M5 beta: grouped menus, shared asset libraries, transactional customization and rollback, live font previews and CJK fallback, native boot logo and installed-theme list backdrop, icon packs and page-indicator colors. Download toolbox.zip and extract to the microSD root (includes the hidden apply helper). Physical-device testing is pending. Charging animation activation and removal of the redundant language selector are not included. A compatible installed theme is required for list backdrops; restore older background overlays to Stock before applying custom dots."
+          fi
+          if [[ "$tag" == v0.6.0-beta.1 ]]; then
+            notes="Simplified Go Toolbox with five categories: Wallpapers, Lock Screen, Fonts, Now Playing, Startup Screen. Removes Appearance, Languages, Charging Animation and standalone Settings. Retains page indicator colors and wallpaper-browser storage tools. Back out of Toolbox to confirm pending changes. Download toolbox.zip (includes hidden helper) and extract to the microSD root. Before upgrading, restore any previously applied list backdrop using the old beta with its original theme selected; existing persistent backdrops and backup files are not deleted. Physical-device testing remains pending."
+          fi
+          if [[ "$tag" == v0.6.0 ]]; then
+            notes="Official Go Toolbox release with five categories: Wallpapers, Lock Screen, Fonts, Now Playing, and Startup Screen. App Store installation uses one toolbox.zip containing only .toolbox/. Launch Toolbox once to generate Apply Toolbox Changes, a visible takeover helper on current firmware. After selecting customizations, apply through Library > Apps > Apply Toolbox Changes when direct firmware integration is unavailable. To retain temporary overlays across reboots, select the helper in Power > Boot to. Boot GIFs preview before selection. Before upgrading from older betas, restore any retired native list backdrop using the original theme and older Toolbox. Automated build and host tests pass; physical-device validation remains pending."
+          fi
+          if [[ "$tag" == v0.6.1 ]]; then
+            notes="Compatibility update (#7): Toolbox automatically hides Apply Toolbox Changes on firmware advertising the exact toolboxapply capability. Confirm Apply when exiting Toolbox to invoke the hidden takeover helper. Older firmware keeps the visible Apply Toolbox Changes entry after its next card scan. Firmware upgrades and downgrades update the manifest on next Toolbox launch. One toolbox.zip, Go only, five categories unchanged, no automatic boot-target changes. Companion firmware integration and real-device behavior require validation. PR #6 font scaling and streaming changes are not included; they require rebasing and safe backup/rollback integration."
+          fi
+          gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"

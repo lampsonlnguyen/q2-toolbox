@@ -5,7 +5,6 @@ import (
  "errors"
  "fmt"
  "image"
- "image/gif"
  "image/jpeg"
  "image/png"
  "os"
@@ -23,25 +22,25 @@ const (
  customLang customKind = "lang"
 )
 type assetClass uint8
-const(classFont assetClass=iota+1;classImage;classPack;classLanguage)
+const(classFont assetClass=iota+1;classImage;classPack;classLanguage;classDots)
 type assetSpec struct {title string; class assetClass; applicable bool; preparedName string}
 var assetSpecs=map[customKind]assetSpec{
  customFont:{"System Font",classFont,true,""},
  customCJK:{"CJK Font",classFont,true,""},
  customBG:{"Background",classImage,true,""},
  customCover:{"Default Album Art",classImage,true,""},
- customLogo:{"Boot Logo",classImage,false,"boot-logo.jpg"},
+ customLogo:{"Boot Logo",classImage,true,"boot-logo.jpg"},
  customBackdrop:{"List Background",classImage,false,"backdrop.png"},
  customIcons:{"Icon Packs",classPack,false,""},
+ customDots:{"Page Indicator Colors",classDots,true,""},
  customCharging:{"Charging Animation",classPack,false,""},
  customLang:{"Languages",classLanguage,false,""},
 }
-var allCustomKinds=[]customKind{customFont,customBG,customCover,customCJK,customLogo,customBackdrop,customIcons,customCharging,customLang}
+var allCustomKinds=[]customKind{customFont,customBG,customCover,customCJK,customLogo,customBackdrop,customIcons,customCharging,customLang,customDots}
 var assetNameRE=regexp.MustCompile(`^[A-Za-z0-9_-]+\.(png|gif)$`)
 var languageNameRE=regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}\.tsv$`)
 var dotColorRE=regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 func knownCustom(k customKind)bool{_,ok:=assetSpecs[k];return ok}
-func fontKind(k customKind)bool{return assetSpecs[k].class==classFont}
 func packKind(k customKind)bool{return assetSpecs[k].class==classPack}
 func imageKind(k customKind)bool{return assetSpecs[k].class==classImage}
 func customApplicable(k customKind)bool{return assetSpecs[k].applicable}
@@ -88,8 +87,8 @@ func packAssetsAt(k customKind,dir string)([]packAsset,error){
   b,e:=customRead(filepath.Join(dir,name),1024*1024);if e!=nil{return nil,e}
   cfg,format,e:=image.DecodeConfig(bytes.NewReader(b));if e!=nil||cfg.Width<1||cfg.Height<1||cfg.Width>1024||cfg.Height>1024||format!=strings.TrimPrefix(filepath.Ext(name),"."){return nil,fmt.Errorf("Invalid image: %s",name)}
   if k==customCharging&&(cfg.Width!=190||cfg.Height!=190){return nil,errors.New("Charging frames must be 190x190")}
-  // Fully decode PNG or the first GIF frame, with bounded dimensions.
-  if format=="gif"{_,e=gif.Decode(bytes.NewReader(b))}else{_,e=png.Decode(bytes.NewReader(b))};if e!=nil{return nil,e}
+  // Fully decode PNG or all bounded GIF frames.
+  if format=="gif"{e=validatePackGIF(b)}else{_,e=png.Decode(bytes.NewReader(b))};if e!=nil{return nil,e}
   total+=len(b);if total>16*1024*1024{return nil,errors.New("Pack exceeds 16 MiB")}
   out=append(out,packAsset{name,b})
  }
@@ -101,8 +100,9 @@ func packAssetsAt(k customKind,dir string)([]packAsset,error){
 // prepared in Toolbox's own directory, never in firmware storage.
 func prepareCustom(root string,k customKind,n string,save bool)error{
  spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return errors.New("Invalid asset or category")}
+ if spec.class==classDots{pack,e:=selected(root,customIcons);if e!=nil{return e};_,e=selectedDots(root,n,pack);return e}
  if spec.class==classPack{_,e:=packAssets(root,k,n);return e}
- if spec.class==classFont{path,e:=customAssetPath(root,k,n);if e!=nil{return e};_,e=validateFontFile(path,fontAssetLimit);return e}
+ if spec.class==classFont{path,e:=customAssetPath(root,k,n);if e!=nil{return e};return validateFontPath(k,path)}
  b,e:=readCustomAsset(root,k,n);if e!=nil{return e}
  out,e:=validateCustomBytes(k,n,b);if e!=nil||!save||spec.preparedName==""{return e}
  dir:=filepath.Join(customBase(root),"prepared");if e=safeDir(dir);e!=nil{return e}
@@ -111,7 +111,7 @@ func prepareCustom(root string,k customKind,n string,save bool)error{
 func validateCustomBytes(k customKind,n string,b []byte)([]byte,error){
  spec,ok:=assetSpecs[k];if !ok||!customName(k,n){return nil,errors.New("Invalid asset or category")}
  switch spec.class{
- case classFont:return nil,fontData(b)
+ case classFont:return nil,validateFontBytes(k,b)
  case classLanguage:
   if len(b)>1024*1024||!bytes.Contains(b,[]byte("\t"))||bytes.Contains(b,[]byte{0}){return nil,errors.New("Invalid language TSV")};return nil,nil
  case classImage:

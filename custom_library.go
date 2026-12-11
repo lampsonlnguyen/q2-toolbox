@@ -31,9 +31,10 @@ func customAssetPath(root string,k customKind,n string)(string,error){
  return "",os.ErrNotExist
 }
 func readCustomAsset(root string,k customKind,n string)([]byte,error){
- path,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};return customRead(path,assetLimit)
+ path,e:=customAssetPath(root,k,n);if e!=nil{return nil,e};return customRead(path,customAssetLimit(k))
 }
 func listCustomAssets(root string,k customKind)[]string{
+ if k==customDots{return dotItems(root)}
  out:=[]string{""};if !knownCustom(k){return out}
  seen:=map[string]bool{}
  for _,kind:=range sharedKinds(k){
@@ -51,10 +52,10 @@ func listCustomAssets(root string,k customKind)[]string{
 // or imports later additions. No legacy files are deleted.
 func migrateLegacyCustom(root string,force bool)error{
  if e:=initCustom(root);e!=nil{return e}
- marker:=filepath.Join(customBase(root),"migration-v2.done")
- if !force{b,e:=customRead(marker,16);if e==nil&&string(b)=="2\n"{return nil};if e!=nil&&!os.IsNotExist(e){return e}}
+ marker:=filepath.Join(customBase(root),"migration-v3.done")
+ if !force{b,e:=customRead(marker,16);if e==nil&&string(b)=="3\n"{return nil};if e!=nil&&!os.IsNotExist(e){return e}}
  if e:=errors.Join(importLegacyCustom(root),importLegacyV2(root));e!=nil{return e}
- return atomicFile(marker,[]byte("2\n"))
+ return atomicFile(marker,[]byte("3\n"))
 }
 
 func customPendingPath(root string)string{return filepath.Join(customBase(root),"custom-pending")}

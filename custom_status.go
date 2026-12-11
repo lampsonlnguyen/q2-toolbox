@@ -1,0 +1,70 @@
+package main
+
+import (
+ "encoding/json"
+ "errors"
+ "path/filepath"
+ "os"
+ "syscall"
+ "time"
+)
+
+type customizationStatus struct {
+ Version int
+ Phase string
+ Desired map[customKind]string
+ LastApplied map[customKind]string
+ Error string
+ Updated string
+}
+func customStatusPath(root string)string{return filepath.Join(customBase(root),"apply-status.json")}
+func readCustomStatus(root string)customizationStatus{
+ var s customizationStatus
+ b,e:=customRead(customStatusPath(root),32768);if e!=nil||json.Unmarshal(b,&s)!=nil||s.Version!=1{return customizationStatus{Version:1}}
+ return s
+}
+func writeCustomStatus(root string,s customizationStatus)error{
+ s.Version=1;s.Updated=time.Now().UTC().Format(time.RFC3339)
+ b,e:=json.Marshal(s);if e!=nil{return e};return atomicFile(customStatusPath(root),b)
+}
+func applyCustomizations(root string)error{
+ if e:=initCustom(root);e!=nil{return e}
+ s:=readCustomStatus(root)
+ s.Desired=map[customKind]string{}
+ fail:=func(err error)error{
+  s.Phase="failed";s.Error=err.Error();if len(s.Error)>1024{s.Error=s.Error[:1024]}
+  return errors.Join(err,markCustomPending(root),writeCustomStatus(root,s))
+ }
+ if e:=safeDir(customTmp);e!=nil{return fail(e)}
+ if e:=os.Chmod(customTmp,0700);e!=nil{return fail(e)}
+ lock,e:=lockCustomEngine(customTmp);if e!=nil{return fail(e)};defer lock.Close()
+ ops:=linuxOverlay{}
+ if e:=recoverOverlay(customTmp,ops);e!=nil{return fail(e)}
+ for _,k:=range []customKind{customFont,customCJK,customBG,customCover,customLogo,customDots}{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
+ p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
+ s.Desired[customKind("font-size")]=p.desired[customKind("font-size")]
+ cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
+ pictures,e:=prepareNativePicturesScoped(root,"/mnt/data",false);if e!=nil{return fail(e)}
+ s.Phase="prepared";s.Error=""
+ if e=writeCustomStatus(root,s);e!=nil{return fail(e)}
+ if e=executeOverlay(customTmp,p,ops);e!=nil{return fail(e)}
+ // Temporary overlays committed; report them even if a persistent write fails.
+ if s.LastApplied==nil{s.LastApplied=map[customKind]string{}}
+ for k,n:=range p.desired{s.LastApplied[k]=n}
+ if e=applyCJK("/mnt/data",cjk);e!=nil{return fail(e)}
+ if cjk.selected{s.LastApplied[customCJK]=cjk.name}
+ if pictures.logo!=nil{if e=applyCardPicture(*pictures.logo);e!=nil{return fail(e)}}
+ // The native logo source is published, not a claim the splash has already changed.
+ if pictures.logo!=nil{s.LastApplied[customLogo]=pictures.logoName}
+ // Removed persistent backdrop feature: leave existing user files and receipts untouched.
+ delete(s.LastApplied,customIcons)
+ s.Phase="applied"
+ if e=writeCustomStatus(root,s);e!=nil{return fail(e)};return nil
+}
+
+// Only one privileged apply transaction may own the shared staging area.
+func lockCustomEngine(dir string)(*os.File,error){
+ f,e:=os.OpenFile(filepath.Join(dir,"apply.lock"),os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW,0600);if e!=nil{return nil,e}
+ st,e:=f.Stat();if e!=nil||!st.Mode().IsRegular(){f.Close();return nil,errors.New("invalid engine lock")}
+ if e=syscall.Flock(int(f.Fd()),syscall.LOCK_EX|syscall.LOCK_NB);e!=nil{f.Close();return nil,errors.New("another customization transaction is running")};return f,nil
+}

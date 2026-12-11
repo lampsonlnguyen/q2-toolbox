@@ -14,7 +14,7 @@ func importLegacyV2(root string)error{
  legacy:=filepath.Join(root,".customizer")
  st,e:=os.Lstat(legacy);if os.IsNotExist(e){return nil};if e!=nil{return e};if !st.IsDir(){return errors.New("Invalid Customizer directory")}
  var problems []error
- for _,k:=range []customKind{customCover,customLogo,customLang,customIcons,customCharging}{
+ for _,k:=range []customKind{customCover,customLogo}{
   srcDir:=filepath.Join(legacy,string(k))
   st,e:=os.Lstat(srcDir);if os.IsNotExist(e){continue};if e!=nil||!st.IsDir(){problems=append(problems,fmt.Errorf("Invalid legacy %s directory",k));continue}
   entries,e:=os.ReadDir(srcDir);if e!=nil{problems=append(problems,e);continue}
@@ -27,6 +27,20 @@ func importLegacyV2(root string)error{
    }
    if e!=nil{problems=append(problems,fmt.Errorf("%s/%s: %w",k,n,e))}
   }
+ }
+ return errors.Join(append(problems,importLegacyDotPalettes(root,legacy))...)
+}
+// Only import color pairs, not retired icon, language or charging packs.
+func importLegacyDotPalettes(root,legacy string)error{
+ dir:=filepath.Join(legacy,"icons");st,e:=os.Lstat(dir);if os.IsNotExist(e){return nil};if e!=nil{return e};if !st.IsDir(){return errors.New("Unsafe legacy colors folder")}
+ entries,e:=os.ReadDir(dir);if e!=nil{return e};var problems []error
+ for _,entry:=range entries{
+  n:=entry.Name();if !entry.IsDir()||!customName(customIcons,n){continue}
+  src:=filepath.Join(dir,n,"dots.txt");b,e:=customRead(src,64);if os.IsNotExist(e){continue};if e!=nil{problems=append(problems,e);continue}
+  if _,e=readDots(src);e!=nil{problems=append(problems,e);continue}
+  dstDir:=filepath.Join(customDir(root,customIcons),n);if e=safeDir(dstDir);e!=nil{problems=append(problems,e);continue};dst:=filepath.Join(dstDir,"dots.txt")
+  old,e:=customRead(dst,64);if e==nil{if !bytes.Equal(old,b){problems=append(problems,fmt.Errorf("Color palette conflict: %s",n))};continue};if !os.IsNotExist(e){problems=append(problems,e);continue}
+  if e=atomicFile(dst,b);e!=nil{problems=append(problems,e)}
  }
  return errors.Join(problems...)
 }

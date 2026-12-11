@@ -17,19 +17,13 @@ func selectMenuID(t *testing.T,s *store,id menuID){
 }
 func TestGroupedMenus(t *testing.T){
  s,_,_:=flow(t);s.root=t.TempDir();s.home=true
- if len(s.menuRows())!=9{t.Fatal("root count",len(s.menuRows()))}
+ if len(s.menuRows())!=5{t.Fatal("root count",len(s.menuRows()))}
  selectMenuID(t,s,menuFonts);selectMenuID(t,s,"system-font")
  if s.custom!=customFont||s.home{t.Fatal("font")}
  s.press(keyReturn);if s.menuPage!=menuFonts||!s.home{t.Fatal("parent")}
  s.press(keyReturn);if s.menuPage!=""||s.homeIndex!=2{t.Fatal("root selection")}
- selectMenuID(t,s,menuSettings)
- for _,r:=range s.menuRows(){if r.id=="apply"{t.Fatal("apply visible with no changes")}}
- s.customDirty=true;found:=false
- for _,r:=range s.menuRows(){if r.id=="apply"{found=true}}
- if !found{t.Fatal("missing apply")}
- selectMenuID(t,s,"storage");if !s.settings||s.home{t.Fatal("storage")}
- s.press(keyReturn);if !s.home||s.menuPage!=menuSettings{t.Fatal("storage return")}
- s.press(keyReturn);s.press(keyReturn)
+ for _,row:=range s.menuRows(){if row.id=="appearance"||row.id=="settings"||row.id=="languages"||row.id=="charging"{t.Fatal("retired menu visible",row.id)}}
+ s.customDirty=true;s.press(keyReturn)
  if !s.menuExitPrompt{t.Fatal("pending prompt")}
  s.press(keyReturn);if s.menuExitPrompt||!s.home{t.Fatal("back cancels exit prompt")}
 }
@@ -57,13 +51,6 @@ func TestMigrationMarkerAndPending(t *testing.T){
  if e:=markCustomPending(root);e!=nil||!customPending(root){t.Fatal(e)}
  if e:=clearCustomPending(root);e!=nil||customPending(root){t.Fatal(e)}
 }
-func TestPreparedOnlyDoesNotRequestApply(t *testing.T){
- s,_,_:=flow(t);s.root=t.TempDir();s.home=true
- selectMenuID(t,s,menuStartup);selectMenuID(t,s,"boot-logo")
- s.press(keyCentre)
- if s.customDirty||s.applyRequested||customPending(s.root){t.Fatal("prepared-only selection requested apply")}
-}
-
 func TestV2AssetMigration(t *testing.T){
  root:=t.TempDir();legacy:=filepath.Join(root,".customizer")
  for _,d:=range []string{"covers","boot-logos","lang","icons/colors","charging/frames"}{if e:=os.MkdirAll(filepath.Join(legacy,d),0755);e!=nil{t.Fatal(e)}}
@@ -73,7 +60,8 @@ func TestV2AssetMigration(t *testing.T){
  if e:=os.WriteFile(filepath.Join(legacy,"icons/colors/dots.txt"),[]byte("#ffffff\n#555555\n"),0600);e!=nil{t.Fatal(e)}
  for i:=1;i<=12;i++{if e:=os.WriteFile(filepath.Join(legacy,"charging/frames",fmt.Sprintf("big_charge%d.png",i)),b.Bytes(),0600);e!=nil{t.Fatal(e)}}
  if e:=migrateLegacyCustom(root,false);e!=nil{t.Fatal(e)}
- for _,k:=range []customKind{customCover,customLogo,customLang,customIcons,customCharging}{if len(customItems(root,k))!=2{t.Fatal("missing",k)};if n,e:=selected(root,k);n!=""||e!=nil{t.Fatal("guessed selection",k,n,e)}}
+ for _,k:=range []customKind{customCover,customLogo,customIcons}{if len(customItems(root,k))!=2{t.Fatal("missing",k)};if n,e:=selected(root,k);n!=""||e!=nil{t.Fatal("guessed selection",k,n,e)}}
+ for _,k:=range []customKind{customLang,customCharging}{if len(customItems(root,k))!=1{t.Fatal("retired assets imported",k)}}
  if e:=migrateLegacyCustom(root,true);e!=nil{t.Fatal("idempotence",e)}
  if e:=os.WriteFile(filepath.Join(legacy,"icons/colors/dots.txt"),[]byte("#000000\n#555555\n"),0600);e!=nil{t.Fatal(e)}
  if e:=migrateLegacyCustom(root,true);e==nil{t.Fatal("conflict not reported")}
@@ -82,13 +70,9 @@ func TestV2AssetMigration(t *testing.T){
 
 func TestGroupedMenuWheelAndTouch(t *testing.T){
  s,_,_:=flow(t);s.root=t.TempDir();s.home=true
- s.turn(7);if s.homeIndex!=7{t.Fatal("wheel page",s.homeIndex)}
- y:=barHeight()+12+2*toolboxRow+1
- s.tap(100,y);if s.homeIndex!=8||s.menuPage!=""{t.Fatal("touch selects second-page row")}
- s.tap(100,y);if s.menuPage!=menuSettings||s.homeIndex!=0{t.Fatal("touch opens submenu")}
- s.press(keyReturn);if s.homeIndex!=8||s.menuPage!=""{t.Fatal("restore parent page")}
+ s.turn(7);if s.homeIndex!=4{t.Fatal("wheel clamp",s.homeIndex)}
  s.turn(-100);if s.homeIndex!=0{t.Fatal("wheel clamp",s.homeIndex)}
- s.tap(100,barHeight()+12+5*toolboxRow+1);s.press(keyCentre)
+ s.tap(100,barHeight()+12+4*toolboxRow+1);s.press(keyCentre)
  if s.menuPage!=menuStartup{t.Fatal("startup submenu")}
  s.tap(100,barHeight()+12+toolboxRow+1);s.press(keyCentre)
  if s.home||s.tab!=3{t.Fatal("boot animation browser")}

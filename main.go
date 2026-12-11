@@ -27,7 +27,7 @@ type store struct {
  customDirty bool
  menuPage menuID; menuStack []menuFrame; menuExitPrompt, migrationChecked, settingsFromMenu bool
  homeMessage string
- home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA
+ home bool; homeIndex int; custom customKind; customIndex int; customItems []string; customMessage string; customPreview *image.RGBA; fontCoverage string
  fontScale bool; fontScaleIndex int; fontScaleMessage string
  bootDigest string; bootEntries []bootEntry; bootIndex int; bootMessage string; bootPending bool
  bootAnimation *gif.GIF; bootCanvas,bootRestore *image.RGBA; bootFrame int; bootNext time.Time
@@ -165,6 +165,7 @@ func runToolbox() (exitCode int){
  initLanguage(configFile)
  root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
+ if e:=ensureApplyHelper(root);e!=nil{log.Print("apply helper: ",e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
  in,e:=listenInput("/tmp/q2-toolbox.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
  s:=&store{home:true,customDirty:customPending(root),root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
