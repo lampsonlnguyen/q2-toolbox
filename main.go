@@ -158,7 +158,7 @@ func (s *store) handle(e event,w *wheelMotion)bool{
 }
 func main(){os.Exit(runToolbox())}
 func runToolbox() (exitCode int){
- if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{if e:=errors.Join(applyStartup(),applyCustomizations("/mnt/mmc"));e!=nil{log.Fatal(e)};if e:=clearCustomPending("/mnt/mmc");e!=nil{log.Fatal(e)};return 0}
+ if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{return applyWithScreen("/mnt/mmc")}
  // A failed handoff must not carry a GIF into a later Save & Return.
  if os.Getenv("Q2_CARD")==""{_ = os.Remove(bootRequest)}
  ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())

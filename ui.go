@@ -230,3 +230,19 @@ func promptRow(x, y int) int {
 	}
 	return (y - top) / popRow
 }
+
+// tool marks a choice made but not applied yet, its one use.
+var tool = color.RGBA{0xf2, 0x8c, 0x28, 0xff}
+
+func pendingDot(im *image.RGBA, x, cy int) { box(im, x, cy-3, 7, 7, 3, tool) }
+
+// statusStrip is a page's foot: a rule, then one line, a pending dot before it.
+func statusStrip(im *image.RGBA, s string, pending bool) {
+	y, x := viewH-36, rowX()
+	rect(im, 0, y, viewW, 1, ui.rest)
+	if pending {
+		pendingDot(im, x, y+18)
+		x += 15
+	}
+	sans14.text(im, x, y+1, viewW-x-12, 35, alignLeft, s, ui.quiet)
+}

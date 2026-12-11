@@ -1,10 +1,12 @@
 package main
 
 import (
+ "fmt"
  "image"
  "image/draw"
  "os"
  "path/filepath"
+ "strings"
 )
 
 // Menu identifiers are stable; positions are presentation only.
@@ -67,24 +69,76 @@ func(s *store) popMenu()bool{
 func(s *store) menuClamp(i int){s.homeIndex=min(max(i,0),max(0,len(s.menuRows())-1))}
 const toolboxRow=38
 func(s *store) drawHome(im *image.RGBA){
+ st:=readCustomStatus(s.root);if s.menuExitPrompt{s.drawReview(im,st);return}
+ // The pending marker decides whether anything is pending; the status says which.
+ var ks []customKind;if s.customDirty{ks=pendingKinds(s.root,st)}
  titleBar(im,tr(s.menuTitle()))
  rows:=s.menuRows();s.menuClamp(s.homeIndex);start:=s.homeIndex/6*6
  for i:=start;i<len(rows)&&i<start+6;i++{
-  row:=rows[i];y:=barHeight()+12+(i-start)*toolboxRow;ink:=ui.ink
-  if i==s.homeIndex{chosenRow(im,y,toolboxRow);ink=ui.pickInk}
-  rowFace().text(im,rowX(),y,295,toolboxRow,alignLeft,tr(row.label),ink)
+  row:=rows[i];y:=barHeight()+12+(i-start)*toolboxRow;ink,quiet:=ui.ink,ui.quiet
+  if i==s.homeIndex{chosenRow(im,y,toolboxRow);ink,quiet=ui.pickInk,ui.pickInk}
+  state,pending:=s.rowState(row,st);vw:=fitWidth(sans14,state,110);lw:=295;if state!=""{lw=312-rowX()-vw-24}
+  rowFace().text(im,rowX(),y,lw,toolboxRow,alignLeft,tr(row.label),ink);sans14.text(im,312,y,110,toolboxRow,alignRight,state,quiet)
+  if pending&&s.customDirty{pendingDot(im,312-vw-13,y+toolboxRow/2)}
   if !row.planned&&row.action!="apply"{chevron(im,y+toolboxRow/2,i==s.homeIndex,ink)}
  }
  scrollbar(im,barHeight()+14,6*toolboxRow-4,s.homeIndex,6,len(rows))
- msg:=s.homeMessage
+ n:=len(ks);msg:=s.homeMessage
  if msg==""{
-  msg="Customize your Q2";if s.customDirty{msg="Changes saved; Back to apply";if readCustomStatus(s.root).Phase=="failed"{msg="Apply failed; Back to retry"}}
-  if len(rows)>0{row:=rows[s.homeIndex];if row.planned{msg="Not available yet"}else if row.action=="font-size"{if id,e:=selectedFontScale(s.root);e==nil{msg="Selected: "+fontScaleLabel(id)}}else if row.kind!=""{
-   if !customApplicable(row.kind){msg="Preview only; activation pending"}else if n,e:=selected(s.root,row.kind);e==nil{if n==""{n="Stock"};msg="Selected: "+n}
-  }}
+  switch{case s.customDirty&&st.Phase=="failed":msg="Last apply failed · Back to retry";case n==1:msg="1 change to apply · Back to review";case n>1:msg=fmt.Sprint(n," changes to apply · Back to review");default:msg="Customize your Q2"}
+  if len(rows)>0{row:=rows[s.homeIndex];if row.planned{msg="Not available yet"}else if row.kind!=""&&!customApplicable(row.kind){msg="Preview only; activation pending"}}
  }
- sans14.text(im,viewW/2,barHeight()+246,340,30,alignCentre,msg,ui.quiet)
- if s.menuExitPrompt{promptChoices(im,"Apply pending changes?","Keep pending","Apply",s.confirmRow)}
+ statusStrip(im,msg,n>0)
+}
+// entryState is a picker row's value, whether it is off stock, and whether an apply would change it.
+func(s *store) entryState(r menuEntry,st customizationStatus)(v string,set,pending,ok bool){
+ if r.action=="font-size"{id,e:=selectedFontScale(s.root);if e!=nil{return};return fontScaleLabel(id),id!="",id!=appliedAs(st)[fontSizeKey],true}
+ if r.kind==""{return};n,e:=selected(s.root,r.kind);if e!=nil{return}
+ return shortName(n),n!="",customApplicable(r.kind)&&n!=appliedAs(st)[r.kind],true
+}
+// rowState is what a row is set to, a submenu's from its rows, and whether an apply would change it.
+func(s *store) rowState(r menuEntry,st customizationStatus)(string,bool){
+ if r.child==""{v,_,p,_:=s.entryState(r,st);return v,p}
+ any,set,v,pending:=false,0,"",false
+ for _,c:=range toolboxMenus[r.child]{cv,cs,cp,ok:=s.entryState(c,st);if !ok{continue};any=true;if cp{pending=true};if cs{set,v=set+1,cv}}
+ if !any{return "",false};switch set{case 0:return "Stock",pending;case 1:return v,pending};return fmt.Sprint(set," set"),pending
+}
+// pendingLabel is a change's title and value as the review and the apply screen list it.
+func pendingLabel(root string,k customKind)(string,string){
+ if k==fontSizeKey{id,_:=selectedFontScale(root);return tr("Font Size"),fontScaleLabel(id)}
+ n,_:=selected(root,k);return tr(customTitle(k)),shortName(n)
+}
+// fitWidth is s's width as text draws it in w, cut short with an ellipsis.
+func fitWidth(f *face,s string,w int)int{_,_,n:=f.shape(s,w);return n}
+func shortName(n string)string{if n==""{return "Stock"};return strings.TrimSuffix(n,filepath.Ext(n))}
+// reviewChoices is where the review page's two rows start, after its n changes.
+func reviewChoices(n int)int{
+ y:=barHeight()+32+min(n,3)*34;if n>3{y+=22};if n==0{y+=34};return y+14
+}
+// drawReview lists what an apply would change, then Keep Pending (first, as the prompt had it) and Apply.
+func(s *store) drawReview(im *image.RGBA,st customizationStatus){
+ titleBar(im,tr("Apply Changes"))
+ sub:="Applied from Apps > Apply Toolbox Changes";if directApplyAvailable(s.root){sub="Q2 Pod pauses, applies these, starts again"}
+ sans14.text(im,rowX(),barHeight()+6,viewW-rowX()-12,24,alignLeft,sub,ui.quiet)
+ ks:=pendingKinds(s.root,st);y:=barHeight()+32
+ if len(ks)==0{sans14.text(im,rowX(),y,300,34,alignLeft,"Same as the last apply",ui.quiet)}
+ for i,k:=range ks{
+  if i==3{sans14.text(im,rowX(),y,300,22,alignLeft,fmt.Sprint("and ",len(ks)-3," more"),ui.quiet);break}
+  title,v:=pendingLabel(s.root,k)
+  vw:=fitWidth(sans14,v,130);rowFace().text(im,rowX(),y,viewW-18-rowX()-vw-24,34,alignLeft,title,ui.ink)
+  sans14.text(im,viewW-18,y,130,34,alignRight,v,ui.quiet);pendingDot(im,viewW-18-vw-13,y+17);y+=34
+ }
+ top:=reviewChoices(len(ks));rect(im,0,top-8,viewW,1,ui.rest)
+ for i,label:=range []string{"Keep Pending","Apply"}{
+  ry,ink:=top+i*38,ui.ink;if i==s.confirmRow{chosenRow(im,ry,38);ink=ui.pickInk}
+  rowFace().text(im,rowX(),ry,300,38,alignLeft,tr(label),ink)
+ }
+ statusStrip(im,"Your choices stay saved either way",false)
+}
+// reviewTouch is prompted's touch for the review page's rows.
+func(s *store) reviewTouch(e event)bool{
+ top:=reviewChoices(len(pendingKinds(s.root,readCustomStatus(s.root))));row:=-1;if e.y>=top&&e.y<top+76{row=(e.y-top)/38}
+ if e.act=='d'{s.pressed=row;if row>=0{s.confirmRow=row}};if e.act=='u'&&row>=0&&row==s.pressed{s.confirm=false;return row==1};return false
 }
 func(s *store) openSection(){
  rows:=s.menuRows();if s.homeIndex<0||s.homeIndex>=len(rows){return}
@@ -103,7 +157,8 @@ func(s *store) openSection(){
 }
 func(s *store) handleHome(e event,w *wheelMotion)bool{
  if s.menuExitPrompt {
-  if s.prompted(e,w){s.menuExitPrompt=false;s.finishCustom();return false}
+  chosen:=false;if e.kind=='t'{chosen=s.reviewTouch(e)}else{chosen=s.prompted(e,w)}
+  if chosen{s.menuExitPrompt=false;s.finishCustom();return false}
   if !s.confirm{s.menuExitPrompt=false;if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{return false};return true}
   return false
  }

@@ -17,6 +17,18 @@ type customizationStatus struct {
  Error string
  Updated string
 }
+// fontSizeKey is Font Size's place in the status' maps; its choice is kept apart (font_scale.go).
+const fontSizeKey=customKind("font-size")
+var appliedKinds=[]customKind{customFont,customCJK,customBG,customCover,customLogo,customDots}
+// pendingKinds are the selections an apply would change.
+func pendingKinds(root string,s customizationStatus)(ks []customKind){
+ base:=appliedAs(s)
+ for _,k:=range appliedKinds{if n,e:=selected(root,k);e==nil&&customApplicable(k)&&n!=base[k]{ks=append(ks,k)}}
+ if id,e:=selectedFontScale(root);e==nil&&id!=base[fontSizeKey]{ks=append(ks,fontSizeKey)};return ks
+}
+// appliedAs is what the last apply left: all it was asked for when it ended applied (LastApplied
+// skips a Stock CJK font or boot logo), else what it got to.
+func appliedAs(s customizationStatus)map[customKind]string{if s.Phase=="applied"&&s.Desired!=nil{return s.Desired};return s.LastApplied}
 func customStatusPath(root string)string{return filepath.Join(customBase(root),"apply-status.json")}
 func readCustomStatus(root string)customizationStatus{
  var s customizationStatus
@@ -40,7 +52,7 @@ func applyCustomizations(root string)error{
  lock,e:=lockCustomEngine(customTmp);if e!=nil{return fail(e)};defer lock.Close()
  ops:=linuxOverlay{}
  if e:=recoverOverlay(customTmp,ops);e!=nil{return fail(e)}
- for _,k:=range []customKind{customFont,customCJK,customBG,customCover,customLogo,customDots}{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
+ for _,k:=range appliedKinds{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
  s.Desired[customKind("font-size")]=p.desired[customKind("font-size")]
  cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
