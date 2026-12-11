@@ -72,7 +72,7 @@ Status refers to implementation on Go main, not physical-device acceptance.
 
 ## Phase 1 — Remove redundancy and establish regression coverage (first)
 
-**Progress:** grouped UI, asset registry, shared libraries, pending marker, original/v2 asset migration and storage consolidation are implemented. The initial M1 revision [`8d8f729`](https://github.com/lampsonlnguyen/q2-toolbox/commit/8d8f729c76828eace8435ed33a9715297ac1712b) passed [Go race tests, cross-build and package checks](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48639969098). Subsequent v2 migration and wheel/touch regression changes need their own CI result. Physical-device validation remains outstanding. The undocumented v2 state.conf grammar is the only known source-format blocker for automatic legacy selection migration.
+**Progress:** grouped UI, asset registry, shared libraries, pending marker, original/v2 asset migration and storage consolidation are implemented. The initial M1 revision [`8d8f729`](https://github.com/lampsonlnguyen/q2-toolbox/commit/8d8f729c76828eace8435ed33a9715297ac1712b) passed [Go race tests, cross-build and package checks](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48639969098). The subsequent v2 migration and [wheel/touch regression build](https://github.com/lampsonlnguyen/q2-toolbox/actions/runs/48640636127) also passed. Physical-device validation remains outstanding. The undocumented v2 state.conf grammar is the only known source-format blocker for automatic legacy selection migration.
 
 - [x] Replace the flat, hardcoded menu in `toolbox_ui.go` with the grouped model above. Add tests for parent/back navigation, scroll pagination, touch and wheel behavior, selection indicators and conditional apply controls.
 - [x] Consolidate `saveSelection`, `validateExtra`, `prepareExtra` and related validation into a shared asset registry/pipeline (kind, source, validation, preview, preparation, target and restore policy). Unknown kinds fail closed.
@@ -82,16 +82,19 @@ Status refers to implementation on Go main, not physical-device acceptance.
 - [x] Extend migration to documented v2 cover, boot-logo, language, icon and charging asset libraries; fonts/backgrounds already share libraries. Preserve existing files and report conflicts.
 - [ ] Migrate v2 state.conf selections only after its actual grammar is available; the handoff does not specify keys or values. Unsupported OTF/CFF files remain untouched.
 - [x] Route the Settings storage entry and wallpaper shortcut to the same cache/storage screen; update menu documentation. Preserve shared `lockscreenimage/packs/` data and favourites. Keep GIFs strictly in the root bootanimations directory.
-- [ ] Run existing and new Go regression tests and confirm pure-Go MIPS build and package compatibility. M1 source implementation and additional tests are committed; build and device validation are separate.
+- [x] Run existing and new Go regression tests and confirm pure-Go MIPS build and package compatibility. M1 CI passed; device validation remains separate.
 
 ## Phase 2 — Unified Go apply/restore engine
 
-- [ ] Define desired, prepared, applied and failed states with durable pending selections, structured errors and an explicit apply plan. Preflight all assets/targets and stage atomically before mutation; record ownership and recover interrupted operations.
+**Progress:** the current font/background/cover paths now use one transaction with preflight, bounded staging, mount ownership checks, rollback to previous overlays and recovery of interrupted transactions. The card records desired/prepared/last-applied/failed state. A separate reusable persistent-file backup/restore primitive is implemented with content/mode receipts, but not yet connected to feature-specific firmware operations. Pack planning reserves dedicated image targets; pack application and combined page-dot patching remain Phase 3 work. CI and hardware verification are separate.
+
+- [x] Define desired, prepared, applied and failed states with durable pending selections, structured errors and an explicit apply plan. Preflight all assets/targets and stage atomically before mutation; record ownership and recover interrupted operations.
 - [ ] Centralize temporary bind mounts (font, covers, background, icon/charging assets) and persistent overrides (CJK, theme assets, logo, language). Use allowlisted targets, regular-file checks, bounded sizes, symlink/path-traversal protection, ownership checks and rollback.
-- [ ] Preserve originals and verify backup integrity before persistent changes; restore only Toolbox-owned changes, including prior absence of a file. Handle external modifications without overwriting them. SD removal alone does not restore persistent /mnt/data changes.
+- [x] Implement reusable persistent-file backup/restore primitive with original bytes/mode/absence, verified receipts and interrupted-write reconciliation; refuse external changes. SD removal alone does not restore persistent /mnt/data changes.
+- [ ] Connect that primitive to feature-specific firmware operations and verify on hardware.
 - [ ] Share one layout patching pipeline between Now Playing background and page indicator colors; avoid mounting the same layout twice, preserve children/translations and reject unknown layouts.
 - [ ] Resolve overlapping asset destinations deterministically (explicit cover/charging/background choices take priority over a general icon pack); reject unresolved conflicts. Track at least 512 mounts where resources allow; test memory and cleanup.
-- [ ] Reuse one Go executable for the app and internal apply mode. Keep Wi-Fi downloads separate from privileged takeover work. No new firmware changes in this phase.
+- [x] Reuse one Go executable for the app and internal apply mode. Keep Wi-Fi downloads separate from privileged takeover work. No new firmware changes in this phase.
 
 ## Phase 3 — Finish every Customizer feature in Go
 

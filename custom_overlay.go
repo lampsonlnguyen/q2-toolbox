@@ -47,7 +47,7 @@ type overlayPlan struct { changes []overlayChange; desired map[customKind]string
 func (p *overlayPlan) add(key string,data []byte)error{
  t,ok:=overlayByKey(key);if !ok{return fmt.Errorf("unregistered overlay %s",key)}
  if data!=nil&&(len(data)==0||len(data)>t.limit){return fmt.Errorf("invalid overlay size: %s",key)}
- if len(p.changes)>=524{return errors.New("overlay limit exceeded")}
+ if len(p.changes)>=1060{return errors.New("overlay limit exceeded")}
  for _,c:=range p.changes{old,_:=overlayByKey(c.key);if old.dst==t.dst{return fmt.Errorf("duplicate overlay target: %s",t.dst)}}
  p.changes=append(p.changes,overlayChange{key,data});return nil
 }
@@ -120,8 +120,8 @@ func digestBytes(b []byte)string{return fmt.Sprintf("%x",sha256.Sum256(b))}
 func journalDir(tmp string)string{return filepath.Join(tmp,"transaction")}
 func readJournal(tmp string)(overlayJournal,error){
  var j overlayJournal
- b,e:=customRead(filepath.Join(journalDir(tmp),"plan.json"),128*1024);if e!=nil{return j,e}
- if e=json.Unmarshal(b,&j);e!=nil{return j,e};if j.Version!=1||len(j.Entries)>524{return j,errors.New("invalid overlay journal")}
+ b,e:=customRead(filepath.Join(journalDir(tmp),"plan.json"),512*1024);if e!=nil{return j,e}
+ if e=json.Unmarshal(b,&j);e!=nil{return j,e};if j.Version!=1||len(j.Entries)>1060{return j,errors.New("invalid overlay journal")}
  seen:=map[string]bool{}
  for _,v:=range j.Entries{
   t,ok:=overlayByKey(v.Key);if !ok||seen[t.dst]||(!v.WasMounted&&!v.WantMounted)||v.WasMounted!=digestRE.MatchString(v.OldHash)||v.WantMounted!=digestRE.MatchString(v.NewHash){return j,errors.New("invalid journal entry")}
@@ -172,7 +172,7 @@ func executeOverlay(tmp string,p overlayPlan,ops overlayOps)error{
  j:=overlayJournal{Version:1}
  seen:=map[string]bool{}
  for _,c:=range p.changes{
-  t,ok:=overlayByKey(c.key);if !ok||seen[t.dst]||len(p.changes)>524||len(c.data)>t.limit||(c.data!=nil&&len(c.data)==0){return errors.New("invalid overlay plan")}
+  t,ok:=overlayByKey(c.key);if !ok||seen[t.dst]||len(p.changes)>1060||len(c.data)>t.limit||(c.data!=nil&&len(c.data)==0){return errors.New("invalid overlay plan")}
   seen[t.dst]=true
   src:=filepath.Join(tmp,c.key)
   on,e:=ops.owned(src,t.dst);if e!=nil{return e}

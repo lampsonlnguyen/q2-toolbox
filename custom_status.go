@@ -3,7 +3,6 @@ package main
 import (
  "encoding/json"
  "errors"
- "os"
  "path/filepath"
  "time"
 )
@@ -44,5 +43,5 @@ func applyCustomizations(root string)error{
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)}
  if e=executeOverlay(customTmp,p,ops);e!=nil{return fail(e)}
  s.Phase="applied";s.LastApplied=p.desired
- return writeCustomStatus(root,s)
+ if e=writeCustomStatus(root,s);e!=nil{return fail(e)};return nil
 }
