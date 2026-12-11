@@ -32,7 +32,7 @@ func dotName(n string)bool{
  return false
 }
 func dotItems(root string)[]string{
- out:=[]string{"",dotsFollow}
+ out:=[]string{""}
  for _,p:=range dotPresets{out=append(out,p.name)}
  for _,p:=range listCustomAssets(root,customIcons){if p==""{continue};if _,e:=packDots(root,p);e==nil{out=append(out,"Pack: "+p)}}
  return out

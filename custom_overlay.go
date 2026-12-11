@@ -88,7 +88,7 @@ func(linuxOverlay) unmount(dst string)error{return syscall.Unmount(dst,0)}
 
 func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
  p:=overlayPlan{desired:map[customKind]string{}}
- for _,k:=range []customKind{customFont,customBG,customCover,customIcons,customDots}{
+ for _,k:=range []customKind{customFont,customBG,customCover,customDots}{
   n,e:=selected(root,k);if e!=nil{return p,e};p.desired[k]=n
  }
  var font,bg []byte
@@ -100,16 +100,7 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
  for _,c:=range []overlayChange{{"font.ttf",font},{"np.png",bg}}{if e:=p.add(c.key,c.data);e!=nil{return p,e}}
  dots,e:=selectedDots(root,p.desired[customDots],p.desired[customIcons]);if e!=nil{return p,e}
  if e=addPageOverlays(&p,tmp,ops,bg!=nil,dots);e!=nil{return p,e}
- if n:=p.desired[customIcons];n!=""{
-  icons,e:=packAssets(root,customIcons,n);if e!=nil{return p,e}
-  for _,a:=range icons{
-   if reservedImage(a.name){continue}
-   dst:=filepath.Join(coverTargetDir,a.name)
-   if _,e=ops.owned(filepath.Join(tmp,"pack-"+a.name),dst);e!=nil{return p,e}
-   if e=validateIconTarget(a,ops);e!=nil{return p,e}
-  }
-  if e=addPackOverlays(&p,icons,nil);e!=nil{return p,e}
- }
+ // Retired packs are never activated again; detach only owned legacy mounts.
  if e=stalePackOverlays(tmp,&p);e!=nil{return p,e}
  var covers [][]byte
  if n:=p.desired[customCover];n!=""{b,e:=readCustomAsset(root,customCover,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e};covers,e=coverImages(im);if e!=nil{return p,e}}

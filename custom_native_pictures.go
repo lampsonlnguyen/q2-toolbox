@@ -116,10 +116,13 @@ func activePictureTheme(root,dataDir string)(string,string,error){
  return id,dir,nil
 }
 func backdropScope(dataDir string)string{return filepath.Join(dataDir,".q2-toolbox-backups","backdrop-theme")}
-func prepareNativePictures(root,dataDir string)(nativePicturesPlan,error){
+func prepareNativePictures(root,dataDir string)(nativePicturesPlan,error){return prepareNativePicturesScoped(root,dataDir,true)}
+// The production apply path no longer activates list backgrounds. Retain the legacy recovery code and receipts.
+func prepareNativePicturesScoped(root,dataDir string,includeBackdrop bool)(nativePicturesPlan,error){
  var p nativePicturesPlan
  logo,ln,lb,e:=desiredPicture(root,customLogo);if e!=nil{return p,e}
- back,bn,bb,e:=desiredPicture(root,customBackdrop);if e!=nil{return p,e}
+ var back bool;var bn string;var bb []byte
+ if includeBackdrop{back,bn,bb,e=desiredPicture(root,customBackdrop);if e!=nil{return p,e}}
  p.logoName,p.backdropName=ln,bn
  if logo{
   receipt:=filepath.Join(customBase(root),"native-logo.json")

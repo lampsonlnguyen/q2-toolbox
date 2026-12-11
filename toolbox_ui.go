@@ -14,9 +14,7 @@ const (
  menuRoot menuID = "root"
  menuFonts menuID = "fonts"
  menuPlaying menuID = "playing"
- menuAppearance menuID = "appearance"
  menuStartup menuID = "startup"
- menuSettings menuID = "settings"
 )
 type menuEntry struct {
  id menuID
@@ -33,11 +31,7 @@ var toolboxMenus=map[menuID][]menuEntry{
   {id:"lockscreen",label:"Lock Screen",action:"lockscreen"},
   {id:menuFonts,label:"Fonts",child:menuFonts},
   {id:menuPlaying,label:"Now Playing",child:menuPlaying},
-  {id:menuAppearance,label:"Appearance",child:menuAppearance},
   {id:menuStartup,label:"Startup Screen",child:menuStartup},
-  {id:"languages",label:"Languages",kind:customLang},
-  {id:"charging",label:"Charging Animation",kind:customCharging},
-  {id:menuSettings,label:"Settings",child:menuSettings},
  },
  menuFonts: {
   {id:"system-font",label:"System Font",kind:customFont},
@@ -48,32 +42,16 @@ var toolboxMenus=map[menuID][]menuEntry{
   {id:"album-art",label:"Default Album Art",kind:customCover},
   {id:"dots",label:"Page Indicator Colors",kind:customDots},
  },
- menuAppearance: {
-  {id:"list-background",label:"List Background",kind:customBackdrop},
-  {id:"icon-packs",label:"Icon Packs",kind:customIcons},
- },
  menuStartup: {
   {id:"boot-logo",label:"Boot Logo",kind:customLogo},
   {id:"boot-animation",label:"Boot Animation",action:"boot"},
  },
- menuSettings: {
-  {id:"auto-apply",label:"Auto-Apply on Boot",planned:true},
-  {id:"apply",label:"Apply Changes",action:"apply"},
-  {id:"restart",label:"Restart Q2 Pod",planned:true},
-  {id:"reset",label:"Reset All to Stock",planned:true},
-  {id:"storage",label:"Storage Management",action:"storage"},
- },
 }
 func(s *store) menuRows()[]menuEntry {
- id:=s.menuPage;if id==""{id=menuRoot}
- rows:=toolboxMenus[id]
- if id!=menuSettings||s.customDirty{return rows}
- out:=make([]menuEntry,0,len(rows))
- for _,r:=range rows{if r.action!="apply"{out=append(out,r)}}
- return out
+ id:=s.menuPage;if id==""{id=menuRoot};return toolboxMenus[id]
 }
 func(s *store) menuTitle()string{
- switch s.menuPage{case menuFonts:return "Fonts";case menuPlaying:return "Now Playing";case menuAppearance:return "Appearance";case menuStartup:return "Startup Screen";case menuSettings:return "Settings"}
+ switch s.menuPage{case menuFonts:return "Fonts";case menuPlaying:return "Now Playing";case menuStartup:return "Startup Screen"}
  return "Toolbox"
 }
 func(s *store) pushMenu(id menuID){
@@ -99,7 +77,7 @@ func(s *store) drawHome(im *image.RGBA){
  }
  msg:=s.homeMessage
  if msg==""{
-  msg="Customize your Q2";if s.customDirty{msg="Pending changes in Settings";if readCustomStatus(s.root).Phase=="failed"{msg="Apply failed; retry in Settings"}}
+  msg="Customize your Q2";if s.customDirty{msg="Changes saved; Back to apply";if readCustomStatus(s.root).Phase=="failed"{msg="Apply failed; Back to retry"}}
   if len(rows)>0{row:=rows[s.homeIndex];if row.planned{msg="Not available yet"}else if row.kind!=""{
    if !customApplicable(row.kind){msg="Preview only; activation pending"}else if n,e:=selected(s.root,row.kind);e==nil{if n==""{n="Stock"};msg="Selected: "+n}
   }}
@@ -112,8 +90,6 @@ func(s *store) openSection(){
  row:=rows[s.homeIndex];s.homeMessage=""
  if row.planned{s.homeMessage="Not available yet";return}
  if row.child!=""{s.pushMenu(row.child);return}
- if row.action=="apply"{s.finishCustom();return}
- if row.action=="storage"{s.openSettings();if s.settings{s.home=false;s.settingsFromMenu=true};return}
  s.home=false
  if row.kind!=""{s.openCustom(row.kind);return}
  switch row.action{
@@ -149,7 +125,7 @@ func(s *store) backHome(){
 func(s *store) openCustom(k customKind){s.openCustomWithRescan(k,false)}
 func(s *store) openCustomWithRescan(k customKind,rescan bool){
  s.custom=k;s.customIndex=0;s.customMessage="Centre: select; Back: menu"
- if !customApplicable(k){s.customMessage="Preview only; activation pending"}else if k==customIcons{s.customMessage="Minimal may render icons monochrome"}else if k==customLogo{s.customMessage="Apply; card mount syncs logo"}else if k==customBackdrop{s.customMessage="Requires an installed native theme"}
+ if !customApplicable(k){s.customMessage="Preview only; activation pending"}else if k==customLogo{s.customMessage="Apply; card mount syncs logo"}
  if rescan||!s.migrationChecked{
   s.migrationChecked=true
   if e:=migrateLegacyCustom(s.root,rescan);e!=nil{s.customMessage=e.Error()}
@@ -173,7 +149,7 @@ func(s *store) chooseCustom(){
  if s.customIndex<0||s.customIndex>=len(s.customItems){return}
  if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return}
  if !customApplicable(s.custom){s.customMessage="Prepared; activation pending";return}
- s.customDirty=true;s.homeMessage="";s.customMessage="Saved. Apply in Settings.";if s.custom==customLogo{s.customMessage="Apply, then remount card and reboot"}else if s.custom==customBackdrop{s.customMessage="Apply with installed theme selected"}
+ s.customDirty=true;s.homeMessage="";s.customMessage="Saved. Back to apply.";if s.custom==customLogo{s.customMessage="Apply, then remount card and reboot"}
  if e:=markCustomPending(s.root);e!=nil{s.customMessage="Saved; pending marker failed: "+e.Error()}
 }
 func(s *store) drawCustom(im *image.RGBA){

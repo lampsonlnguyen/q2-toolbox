@@ -38,8 +38,8 @@ func customRead(path string,limit int)([]byte,error){
 }
 func selected(root string,k customKind)(string,error){
  if !knownCustom(k){return "",errors.New("Unknown customization category")}
- b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){if k==customDots{return dotsFollow,nil};return "",nil};if e!=nil{return "",e}
- n:=strings.TrimRight(string(b),"\r\n");if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
+ b,e:=customRead(selectionPath(root,k),256);if os.IsNotExist(e){return "",nil};if e!=nil{return "",e}
+ n:=strings.TrimRight(string(b),"\r\n");if k==customDots&&n==dotsFollow{pack,e:=selected(root,customIcons);if e!=nil{return "",nil};if pack!=""{if _,e=packDots(root,pack);e==nil{return "Pack: "+pack,nil}};return "",nil};if n!=""&&!customName(k,n){return "",errors.New("Invalid saved selection")};return n,nil
 }
 // Copy the complete compatible legacy library once per rescan, without overwriting.
 func importLegacyCustom(root string) error {

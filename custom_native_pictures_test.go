@@ -101,3 +101,11 @@ func TestCardPictureInterruptedReceipt(t *testing.T){
  p.data=nil;if e=applyCardPicture(p);e!=nil{t.Fatal(e)}
  if b,e:=os.ReadFile(p.target);e!=nil||string(b)!="original"{t.Fatal("interrupted restore",e)}
 }
+
+func TestRetiredBackdropIgnoredByProductionPlan(t *testing.T){
+ root,data:=t.TempDir(),t.TempDir();pictureFixture(t,root,customBackdrop)
+ // A retired backdrop must not block applying other features when no
+ // native theme is selected or its previous asset is no longer available.
+ p,e:=prepareNativePicturesScoped(root,data,false)
+ if e!=nil||p.backdrop!=nil{t.Fatal("retired backdrop planned",e)}
+}
