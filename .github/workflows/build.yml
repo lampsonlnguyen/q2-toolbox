@@ -28,7 +28,7 @@ jobs:
           path: |
             dist/toolbox.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.0-beta.4')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.0-beta.3')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -43,7 +43,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.8.0-beta.4; fi
+          if [ "$tag" = main ]; then tag=v0.8.0-beta.3; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
           notes="Q2 Toolbox card app. Physical-device retest required."
@@ -70,8 +70,5 @@ jobs:
           fi
           if [[ "$tag" == v0.8.0-beta.3 ]]; then
             notes="Back to an app with Q2 Pod's own Wi-Fi (replaces beta.2's takeover experiment). Leaving with changes asks Apply or Don't Apply; Apply hands over to the hidden apply helper, which needs Q2 Pod with the handover capability (https://github.com/DiamondBond/q2-pod/pull/750); until then Apply says to update Q2 Pod and keeps your choices. App Store Remove on 2.0.1 also deletes the helper folder (removes=). Font fixes from beta.1: fonts sized like stock, Theme Fonts for Classic and bold labels, fonts no longer wrongly rejected, Customizer mounts no longer block Apply. Prerelease: not yet tried on a Q2."
-          fi
-          if [[ "$tag" == v0.8.0-beta.4 ]]; then
-            notes="Apply works on Q2 Pod 2.0.1: Toolbox now runs as root (root=1) and, when you choose Apply, sets Power > Boot to: Apply Toolbox Changes (hidden) and asks you to restart the Q2. Your fonts, Now Playing and startup choices then apply at that and every power-on, before Q2 Pod starts. Boot to set to Rockbox or another app is never changed. Boot animations are set straight away. Toolbox keeps Q2 Pod's own Wi-Fi. On firmware with handover (DiamondBond/q2-pod#750) Apply runs right away instead. Includes beta.1's font fixes. Prerelease: not yet tried on a Q2."
           fi
           gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"

@@ -1,7 +1,6 @@
 package main
 
 import (
-    "errors"
     "bytes"
     "context"
     "crypto/sha256"
@@ -25,22 +24,10 @@ func bootName(name string) bool {
 }
 
 func queueStartup(root, name, digest string) error {
-    if !directApplyAvailable(root) {
-        if !canApplyAtBoot() { return fmt.Errorf("Use Appearance > Startup Screen") }
-        // Root, no handover: install it now; Q2 Pod plays it at its next start.
-        if !bootName(name) || !digestRE.MatchString(digest) { return fmt.Errorf("Invalid GIF") }
-        data,err:=customRead(filepath.Join(root,"bootanimations",name),bootMax)
-        if err!=nil || fmt.Sprintf("%x",sha256.Sum256(data))!=digest { return fmt.Errorf("startup GIF changed") }
-        if err=bootValidate(data); err!=nil { return err }
-        if err=installStartup("/mnt/data",name,data); err!=nil { return err }
-        return errStartupInstalled
-    }
+    if !directApplyAvailable(root) { return fmt.Errorf("Use Appearance > Startup Screen") }
     if !bootName(name) || !digestRE.MatchString(digest) { return fmt.Errorf("Invalid GIF") }
     return atomicFile(bootRequest, []byte(digest+"\n"+name))
 }
-
-// errStartupInstalled: set now, nothing left for an apply.
-var errStartupInstalled = errors.New("Startup animation set for the next start.")
 
 func applyStartup() error {
     if _,err:=os.Stat("/tmp/q2-bt"); err!=nil { return nil }

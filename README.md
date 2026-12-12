@@ -2,7 +2,7 @@
 
 A Go card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). One place to browse wallpapers, manage lock screen images, customize fonts, Now Playing and startup artwork.
 
-**Latest beta:** [v0.8.0-beta.4](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.4). Apply works on Q2 Pod 2.0.1 by applying at the next start. Physical-device acceptance is pending.
+**Latest beta:** [v0.8.0-beta.3](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.3). Apply from inside Toolbox needs Q2 Pod with the `handover` capability ([DiamondBond/q2-pod#750](https://github.com/DiamondBond/q2-pod/pull/750), open against 2.0.1). Physical-device acceptance is pending.
 
 <!-- q2-readme-screenshots:start -->
 ## Screenshots
@@ -45,8 +45,6 @@ The separate Appearance, Languages, Charging Animation and Settings menus have b
 ## Installation and compatibility
 
 Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root, always hidden (no row in Library → Apps; Power → Boot to still lists it). Choosing **Apply** when you leave Toolbox hands over to the helper through Q2 Pod's `handover` capability: Q2 Pod pauses, the helper applies your selections as root, and Q2 Pod starts again. **Requires Q2 Pod with `handover`** ([DiamondBond/q2-pod#750](https://github.com/DiamondBond/q2-pod/pull/750)); on firmware without it Apply says to update Q2 Pod and keeps your choices. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
-
-**How Apply works.** Toolbox runs as root (`root=1` in its q2app) and keeps Q2 Pod's own Wi-Fi. Q2 Pod reads fonts and the Now Playing files only when it starts, and each restart of Q2 Pod is a reboot. So on Q2 Pod 2.0.1, **Apply** sets System settings → Power → **Boot to → Apply Toolbox Changes** (the hidden helper) and asks you to restart the Q2: at that and every later power-on the helper applies your choices, then Q2 Pod starts. Boot to set to Rockbox or another app is never changed; Apply says so instead. Hold Play/Pause while powering on to skip the helper once. Boot animations chosen in Toolbox are set at once for the next start. On Q2 Pod with the `handover` capability ([DiamondBond/q2-pod#750](https://github.com/DiamondBond/q2-pod/pull/750)), Apply instead runs the helper straight away, with no reboot.
 
 **Before upgrading from v0.5.0-beta.1:** if you previously applied a list backdrop, select Stock for that backdrop with the old version while its original native theme is selected, then apply. The new version does not apply or automatically remove persistent native backdrops. Existing files and ownership receipts are preserved; retired icon overlays are detached only when owned by Toolbox. Language and charging selections are no longer applied or imported. Existing files are not deleted.
 

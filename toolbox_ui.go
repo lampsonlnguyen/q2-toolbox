@@ -121,7 +121,7 @@ func reviewChoices(n int)int{
 // drawReview lists what an apply would change, then Keep Pending (first, as the prompt had it) and Apply.
 func(s *store) drawReview(im *image.RGBA,st customizationStatus){
  titleBar(im,tr("Apply Changes"))
- sub:="Q2 Pod pauses, applies these, starts again";if !directApplyAvailable(s.root){if canApplyAtBoot(){sub="Applies at the next start of the Q2"}else{sub="This Q2 Pod needs an update to apply"}}
+ sub:="Q2 Pod pauses, applies these, starts again";if !directApplyAvailable(s.root){sub="This Q2 Pod needs an update to apply"}
  sans14.text(im,rowX(),barHeight()+6,viewW-rowX()-12,24,alignLeft,sub,ui.quiet)
  ks:=pendingKinds(s.root,st);y:=barHeight()+32
  if len(ks)==0{sans14.text(im,rowX(),y,300,34,alignLeft,"Same as the last apply",ui.quiet)}
@@ -324,11 +324,6 @@ func(s *store) finishCustom()bool{
  if directApplyAvailable(s.root){
   if e:=requestHandover();e!=nil{s.homeMessage="Couldn't start apply: "+e.Error();return false}
   s.applyRequested=true;return true
- }
- if canApplyAtBoot(){
-  if e:=applyAtBoot(s.root);e!=nil{s.homeMessage=e.Error();return false}
-  // The pending marker stays for the helper; Back now leaves without asking again.
-  s.customDirty=false;s.homeMessage=restartToApplyMessage;return false
  }
  s.homeMessage=applyUpdateMessage;return false
 }
