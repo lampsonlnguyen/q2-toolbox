@@ -20,7 +20,7 @@ func applyWithScreen(root string) int {
 	}
 	var lines []string
 	var scr *framebuffer
-	if len(ks) > 0 { // a Boot to run that only reapplies paints nothing and waits for nothing
+	if customPending(root) { // show even if only startup animation is pending; routine boot stays quiet
 		initLanguage(configFile)
 		for _, k := range ks {
 			title, v := pendingLabel(root, k)
