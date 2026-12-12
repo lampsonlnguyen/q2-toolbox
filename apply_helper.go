@@ -11,10 +11,10 @@ import (
 // The App Store unpacks only .toolbox/, but the firmware finds takeover apps
 // only as folders in the card root. So Toolbox writes its apply helper,
 // .toolbox-apply/, itself at every start. Capable firmware invokes the hidden
-// helper when Toolbox exits with status 82; old firmware uses a visible row.
+// helper when Toolbox exits with status 82. Never expose a separate Apps row.
 // Power > Boot to can run either form at every power-on as well.
 const applyHelperDir = ".toolbox-apply"
-// The visible manifest is the compatibility fallback for older firmware.
+// Keep the legacy manifest only as a migration/test reference.
 const applyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\n"
 const hiddenApplyHelperQ2app = applyHelperQ2app + "hidden=1\n"
 const addonCapsPath = "/tmp/q2-addon.caps"
@@ -26,11 +26,8 @@ func supportsToolboxApply(caps []byte) bool {
 	return false
 }
 
-func applyHelperManifest(caps []byte) string {
-	if supportsToolboxApply(caps) { return hiddenApplyHelperQ2app }
-	return applyHelperQ2app
-}
-const applyHelperMessage = "Library > Apps > Apply Toolbox Changes"
+func applyHelperManifest(_ []byte) string { return hiddenApplyHelperQ2app }
+const applyHelperMessage = "Firmware update required to apply"
 
 // applyHelperScript is the launcher. Store removal deletes only .toolbox/, so a
 // launcher without the binary removes its own folder; Boot to then falls back
