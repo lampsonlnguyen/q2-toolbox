@@ -2,7 +2,7 @@
 
 A Go card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). One place to browse wallpapers, manage lock screen images, customize fonts, Now Playing and startup artwork.
 
-**Latest beta:** [v0.8.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.1), which needs Q2 Pod with the `handover` capability to apply. Physical-device acceptance is pending.
+**Latest beta:** [v0.8.0-beta.3](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.3). Apply from inside Toolbox needs Q2 Pod with the `handover` capability (pending pull request against 2.0.1). Physical-device acceptance is pending.
 
 <!-- q2-readme-screenshots:start -->
 ## Screenshots
@@ -100,7 +100,7 @@ To uninstall:
 
 1. In Toolbox, choose Stock for each customization, back out and choose Apply. This matters for the CJK font and the boot logo, which stay after a restart.
 2. If System settings → Power → Boot to is set to Apply Toolbox Changes, set it back to Q2 Pod.
-3. Remove Toolbox in the App Store, or delete `.toolbox/` from the card. App Store removal deletes only `.toolbox/`.
+3. Remove Toolbox in the App Store, or delete `.toolbox/` from the card. On Q2 Pod 2.0.1 and later the App Store's Remove also deletes `.toolbox-apply/` (`removes=` in Toolbox's q2app).
 4. Delete `.toolbox-apply/` from the card. If step 2 was skipped, the helper deletes itself at the next power-on instead.
 
 Shared artwork and backups are kept. For a previously applied retired native backdrop use the previous beta to restore it before removing the old app.

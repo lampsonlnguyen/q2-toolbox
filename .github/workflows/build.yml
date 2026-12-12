@@ -28,7 +28,7 @@ jobs:
           path: |
             dist/toolbox.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.0-beta.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.0-beta.3')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -43,7 +43,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.8.0-beta.1; fi
+          if [ "$tag" = main ]; then tag=v0.8.0-beta.3; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
           notes="Q2 Toolbox card app. Physical-device retest required."
@@ -67,5 +67,8 @@ jobs:
           fi
           if [[ "$tag" == v0.8.0-beta.1 ]]; then
             notes="Fonts: custom fonts are now sized by their capitals, so Default matches stock instead of looking bigger; Font Size scales from there. New Theme Fonts (on by default) also replaces Classic's classic-light.ttf and the bold labels' bold.ttf, so every theme changes. Fonts the old preview parser rejected (some GPOS tables) are accepted again; Customizer's leftover mounts no longer block Apply; the CJK fallback keeps stock's size after a restart. Apply: leaving Toolbox asks Apply or Don't Apply, and Apply runs from inside Toolbox. The apply helper is always hidden from Library > Apps. Apply needs Q2 Pod with the handover capability (pending firmware pull request); on other firmware it says to update and keeps your choices. Prerelease: not yet tried on a Q2."
+          fi
+          if [[ "$tag" == v0.8.0-beta.3 ]]; then
+            notes="Back to an app with Q2 Pod's own Wi-Fi (replaces beta.2's takeover experiment). Leaving with changes asks Apply or Don't Apply; Apply hands over to the hidden apply helper, which needs Q2 Pod with the handover capability (pull request against 2.0.1); until then Apply says to update Q2 Pod and keeps your choices. App Store Remove on 2.0.1 also deletes the helper folder (removes=). Font fixes from beta.1: fonts sized like stock, Theme Fonts for Classic and bold labels, fonts no longer wrongly rejected, Customizer mounts no longer block Apply. Prerelease: not yet tried on a Q2."
           fi
           gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
