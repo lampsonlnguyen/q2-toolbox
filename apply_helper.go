@@ -10,11 +10,10 @@ import (
 
 // The App Store unpacks only .toolbox/, but the firmware finds takeover apps
 // only as folders in the card root. So Toolbox writes its apply helper,
-// .toolbox-apply/, itself at every start. It is always hidden (no row in
-// Library > Apps); Power > Boot to still lists it. Apply in Toolbox writes the
-// helper's id to /tmp/q2-toolbox.handover and leaves: firmware with the
-// handover capability then runs the helper as a takeover, which applies as
-// root and starts Q2 Pod again.
+// .toolbox-apply/, itself at every start. Toolbox runs without root, so the
+// helper does the root work. On Q2 Pod with the handover capability it is
+// hidden and Apply starts it (/tmp/q2-toolbox.handover); elsewhere it is the
+// Apply Toolbox Changes row in Library > Apps, which Toolbox tells the user to run.
 const applyHelperDir = ".toolbox-apply"
 const applyHelperID = "toolbox-apply"
 const hiddenApplyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\nhidden=1\n"
@@ -31,9 +30,19 @@ func supportsHandover(caps []byte) bool {
 	return false
 }
 
-func applyHelperManifest(caps []byte) string { return hiddenApplyHelperQ2app }
+// applyHelperQ2app is the helper as a row in Library > Apps: on Q2 Pod without
+// handover the user runs it there, as Toolbox's message says.
+const applyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\n"
 
-const applyUpdateMessage = "Update Q2 Pod to apply. Choices kept."
+// applyHelperManifest: hidden where Toolbox can start the helper itself (handover), else a row.
+func applyHelperManifest(caps []byte) string {
+	if supportsHandover(caps) { return hiddenApplyHelperQ2app }
+	return applyHelperQ2app
+}
+
+// applyUpdateMessage: where to apply on Q2 Pod without handover. The helper row
+// appears after Q2 Pod's next card scan (a restart, USB storage, an App Store job).
+const applyUpdateMessage = "Run Library > Apps > Apply Toolbox Changes"
 
 // requestHandover asks the firmware to run the helper once Toolbox ends.
 func requestHandover() error { return atomicFile(handoverPath, []byte(applyHelperID+"\n")) }

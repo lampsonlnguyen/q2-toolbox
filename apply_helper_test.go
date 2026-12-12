@@ -20,14 +20,19 @@ func TestApplyHelperQ2app(t *testing.T) {
 	}
 }
 
-func TestApplyHelperHiddenOnEveryFirmware(t *testing.T) {
+func TestApplyHelperRowUnlessHandover(t *testing.T) {
 	root := t.TempDir()
 	manifest := filepath.Join(root, applyHelperDir, "q2app")
-	for _, caps := range []string{"takeover handover\n", "takeover toolboxapply\n", ""} {
-		if err := ensureApplyHelperWithCaps(root, []byte(caps)); err != nil { t.Fatal(err) }
+	for _, tc := range []struct{ caps, want string }{
+		{"takeover handover\n", hiddenApplyHelperQ2app},
+		{"takeover toolboxapply\n", applyHelperQ2app},
+		{"", applyHelperQ2app},
+	} {
+		if err := ensureApplyHelperWithCaps(root, []byte(tc.caps)); err != nil { t.Fatal(err) }
 		b, err := os.ReadFile(manifest)
-		if err != nil || string(b) != hiddenApplyHelperQ2app { t.Fatalf("caps %q: %q %v", caps, b, err) }
+		if err != nil || string(b) != tc.want { t.Fatalf("caps %q: %q %v", tc.caps, b, err) }
 	}
+	if strings.Contains(applyHelperQ2app, "hidden=") || !strings.Contains(applyHelperQ2app, "row=library\n") { t.Fatal(applyHelperQ2app) }
 	if !supportsHandover([]byte("a handover b")) || supportsHandover([]byte("handover2 toolboxapply")) { t.Fatal("caps word") }
 }
 
@@ -45,7 +50,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 	dir := filepath.Join(root, ".toolbox-apply")
 	launcher := filepath.Join(dir, "q2-toolbox-apply")
 	q2app := filepath.Join(dir, "q2app")
-	if b, e := os.ReadFile(q2app); e != nil || string(b) != hiddenApplyHelperQ2app {
+	if b, e := os.ReadFile(q2app); e != nil || string(b) != applyHelperQ2app {
 		t.Fatal(string(b), e)
 	}
 	st, e := os.Stat(launcher)
@@ -86,7 +91,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 	if e := ensureApplyHelperWithCaps(root, nil); e != nil {
 		t.Fatal(e)
 	}
-	if b, _ := os.ReadFile(q2app); string(b) != hiddenApplyHelperQ2app {
+	if b, _ := os.ReadFile(q2app); string(b) != applyHelperQ2app {
 		t.Fatal(string(b))
 	}
 	if st, _ := os.Stat(launcher); st.Mode().Perm() != 0755 {

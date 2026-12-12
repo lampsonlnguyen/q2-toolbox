@@ -91,7 +91,7 @@ func TestApplyFromToolboxHandsOver(t *testing.T) {
 	if e := os.WriteFile(addonCapsPath, []byte("game takeover handover\n"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if e := ensureApplyHelperWithCaps(s.root, nil); e != nil {
+	if e := ensureApplyHelperWithCaps(s.root, []byte("handover")); e != nil {
 		t.Fatal(e)
 	}
 	s.press(keyReturn)

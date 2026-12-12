@@ -71,4 +71,7 @@ jobs:
           if [[ "$tag" == v0.8.0-beta.3 ]]; then
             notes="Back to an app with Q2 Pod's own Wi-Fi (replaces beta.2's takeover experiment). Leaving with changes asks Apply or Don't Apply; Apply hands over to the hidden apply helper, which needs Q2 Pod with the handover capability (https://github.com/DiamondBond/q2-pod/pull/750); until then Apply says to update Q2 Pod and keeps your choices. App Store Remove on 2.0.1 also deletes the helper folder (removes=). Font fixes from beta.1: fonts sized like stock, Theme Fonts for Classic and bold labels, fonts no longer wrongly rejected, Customizer mounts no longer block Apply. Prerelease: not yet tried on a Q2."
           fi
+          if [[ "$tag" == v0.8.0-beta.5 ]]; then
+            notes="Toolbox runs without root again (replaces beta.4). On Q2 Pod 2.0.1, choose Apply when you leave Toolbox, then run Library > Apps > Apply Toolbox Changes; Toolbox's home screen keeps reminding you while changes are waiting. The helper row appears after Q2 Pod's next card scan. On Q2 Pod with handover (DiamondBond/q2-pod#750) the row is hidden and Apply runs it directly. Includes beta.1's font fixes: fonts sized like stock, Theme Fonts for Classic and bold labels, fonts no longer wrongly rejected, Customizer mounts no longer block Apply. Prerelease: not yet tried on a Q2."
+          fi
           gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"

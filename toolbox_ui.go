@@ -72,7 +72,7 @@ const toolboxRow=38
 func(s *store) drawHome(im *image.RGBA){
  st:=readCustomStatus(s.root);if s.menuExitPrompt{s.drawReview(im,st);return}
  // The pending marker decides whether anything is pending; the status says which.
- var ks []customKind;if s.customDirty{ks=pendingKinds(s.root,st)}
+ var ks []customKind;if s.customDirty||(!directApplyAvailable(s.root)&&customPending(s.root)){ks=pendingKinds(s.root,st)}
  titleBar(im,tr(s.menuTitle()))
  rows:=s.menuRows();s.menuClamp(s.homeIndex);start:=s.homeIndex/6*6
  for i:=start;i<len(rows)&&i<start+6;i++{
@@ -86,7 +86,7 @@ func(s *store) drawHome(im *image.RGBA){
  scrollbar(im,barHeight()+14,6*toolboxRow-4,s.homeIndex,6,len(rows))
  n:=len(ks);msg:=s.homeMessage
  if msg==""{
-  switch{case s.customDirty&&st.Phase=="failed":msg="Last apply failed · Back to retry";case n==1:msg="1 change to apply · Back to review";case n>1:msg=fmt.Sprint(n," changes to apply · Back to review");default:msg="Customize your Q2"}
+  switch{case s.customDirty&&st.Phase=="failed":msg="Last apply failed · Back to retry";case n==1&&!directApplyAvailable(s.root):msg="1 change · run Apps > Apply Toolbox Changes";case n>1&&!directApplyAvailable(s.root):msg=fmt.Sprint(n," changes · run Apps > Apply Toolbox Changes");case n==1:msg="1 change to apply · Back to review";case n>1:msg=fmt.Sprint(n," changes to apply · Back to review");default:msg="Customize your Q2"}
   if len(rows)>0{row:=rows[s.homeIndex];if row.planned{msg="Not available yet"}else if row.kind!=""&&!customApplicable(row.kind){msg="Preview only; activation pending"}}
  }
  statusStrip(im,msg,n>0)
@@ -121,7 +121,7 @@ func reviewChoices(n int)int{
 // drawReview lists what an apply would change, then Keep Pending (first, as the prompt had it) and Apply.
 func(s *store) drawReview(im *image.RGBA,st customizationStatus){
  titleBar(im,tr("Apply Changes"))
- sub:="Q2 Pod pauses, applies these, starts again";if !directApplyAvailable(s.root){sub="This Q2 Pod needs an update to apply"}
+ sub:="Q2 Pod pauses, applies these, starts again";if !directApplyAvailable(s.root){sub="Then run Apps > Apply Toolbox Changes"}
  sans14.text(im,rowX(),barHeight()+6,viewW-rowX()-12,24,alignLeft,sub,ui.quiet)
  ks:=pendingKinds(s.root,st);y:=barHeight()+32
  if len(ks)==0{sans14.text(im,rowX(),y,300,34,alignLeft,"Same as the last apply",ui.quiet)}
@@ -325,5 +325,6 @@ func(s *store) finishCustom()bool{
   if e:=requestHandover();e!=nil{s.homeMessage="Couldn't start apply: "+e.Error();return false}
   s.applyRequested=true;return true
  }
- s.homeMessage=applyUpdateMessage;return false
+ // No handover: the choices are saved and pending; the helper row applies them.
+ s.customDirty=false;s.homeMessage=applyUpdateMessage;return false
 }

@@ -47,6 +47,11 @@ Go only, CGO_ENABLED=0. One visible Toolbox app. No firmware changes without exp
 - [ ] Firmware `handover` merged upstream ([DiamondBond/q2-pod#750](https://github.com/DiamondBond/q2-pod/pull/750)).
 - [ ] Verify sizing, Theme Fonts and hand-over on a Q2.
 
+## v0.8.0-beta.5
+
+- [x] No root. Without handover the helper is the Apply Toolbox Changes row and Toolbox's home says to run it while changes wait (Diamond's suggestion); with handover it is hidden and Apply runs it.
+- [ ] Verify on a Q2 (2.0.1): row after a card scan, message, apply.
+
 ## Retired work
 
 M4 list backdrop, M5 general icon packs, M6 custom languages and charging animations, M7 standalone auto-apply/restart/reset/storage settings are out of scope. Do not resume them without the owner explicitly requesting them. The firmware's existing language, theme and boot controls are not replaced. Storage management remains an existing wallpaper-browser action, not a top-level section.
