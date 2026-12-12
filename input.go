@@ -80,7 +80,6 @@ func parseEvent(b []byte) (event, bool) {
 // input is the hub's datagram socket. Its reader ends with an error on errs;
 // the hub treats that as fatal, never as a quiet stop.
 type input struct {
-	files  []*os.File // takeover: the evdev nodes (evdev.go)
 	conn   *net.UnixConn
 	path   string
 	events chan event
@@ -127,9 +126,6 @@ func (in *input) read() {
 // forward sends a datagram as received to another game's socket. A game that
 // has not bound its socket yet misses it, as it would from the firmware.
 func (in *input) forward(path string, b []byte) {
-	if in.conn == nil {
-		return
-	}
 	in.conn.WriteToUnix(b, &net.UnixAddr{Name: path, Net: "unixgram"})
 }
 
@@ -140,13 +136,8 @@ func (in *input) close() {
 	default:
 	}
 	close(in.closed)
-	for _, f := range in.files {
-		f.Close()
-	}
-	if in.conn != nil {
-		in.conn.Close()
-		os.Remove(in.path)
-	}
+	in.conn.Close()
+	os.Remove(in.path)
 }
 
 const (

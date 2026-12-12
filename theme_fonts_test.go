@@ -81,17 +81,27 @@ func TestThemeFontsRefuseWhatTheFacesNeed(t *testing.T) {
 	}
 }
 
-func TestApplyFromToolboxInTakeover(t *testing.T) {
+func TestApplyFromToolboxHandsOver(t *testing.T) {
 	s, _, _ := flow(t)
 	s.root = t.TempDir()
 	s.home, s.customDirty = true, true
-	inTakeover = true
-	defer func() { inTakeover = false }()
+	dir := t.TempDir()
+	addonCapsPath, handoverPath = filepath.Join(dir, "caps"), filepath.Join(dir, "q2-toolbox.handover")
+	defer func() { addonCapsPath, handoverPath = "/tmp/q2-addon.caps", "/tmp/q2-toolbox.handover" }()
+	if e := os.WriteFile(addonCapsPath, []byte("game takeover handover\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := ensureApplyHelperWithCaps(s.root, nil); e != nil {
+		t.Fatal(e)
+	}
 	s.press(keyReturn)
 	if !s.menuExitPrompt || s.confirmRow != 0 {
 		t.Fatal("review")
 	}
-	if s.handle(event{kind: 'k', act: 'u', code: keyCentre}, &wheelMotion{units: 1}) || !s.applyRequested {
-		t.Fatal("Apply should ask the main loop to apply")
+	if !s.handle(event{kind: 'k', act: 'u', code: keyCentre}, &wheelMotion{units: 1}) || !s.applyRequested {
+		t.Fatal("Apply should leave for the helper")
+	}
+	if b, _ := os.ReadFile(handoverPath); string(b) != "toolbox-apply\n" {
+		t.Fatalf("handover %q", b)
 	}
 }

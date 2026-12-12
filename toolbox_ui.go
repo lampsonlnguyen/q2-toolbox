@@ -121,7 +121,7 @@ func reviewChoices(n int)int{
 // drawReview lists what an apply would change, then Keep Pending (first, as the prompt had it) and Apply.
 func(s *store) drawReview(im *image.RGBA,st customizationStatus){
  titleBar(im,tr("Apply Changes"))
- sub:="Applies these, then Q2 Pod starts again";if !directApplyAvailable(s.root){sub="Apply works only on a Q2"}
+ sub:="Q2 Pod pauses, applies these, starts again";if !directApplyAvailable(s.root){sub="This Q2 Pod needs an update to apply"}
  sans14.text(im,rowX(),barHeight()+6,viewW-rowX()-12,24,alignLeft,sub,ui.quiet)
  ks:=pendingKinds(s.root,st);y:=barHeight()+32
  if len(ks)==0{sans14.text(im,rowX(),y,300,34,alignLeft,"Same as the last apply",ui.quiet)}
@@ -292,7 +292,12 @@ func(s *store) toggleThemeFonts(){
  if n,e:=selected(s.root,customFont);e==nil&&n!=""&&v=="off"{if b,e:=readCustomAsset(s.root,customFont,n);e==nil{if why:=themeFontsUsable(b);why!=""{s.homeMessage=why}}}
  if e:=markCustomPending(s.root);e!=nil{s.homeMessage="Saved; pending marker failed: "+e.Error()}
 }
-func directApplyAvailable(root string)bool{return inTakeover}
+func directApplyAvailable(root string)bool{
+ b,e:=os.ReadFile(addonCapsPath);if e!=nil||!supportsHandover(b){return false}
+ dir:=filepath.Join(root,applyHelperDir)
+ manifest,e:=os.ReadFile(filepath.Join(dir,"q2app"));if e!=nil||string(manifest)!=hiddenApplyHelperQ2app{return false}
+ st,e:=os.Lstat(filepath.Join(dir,"q2-toolbox-apply"));return e==nil&&st.Mode().IsRegular()
+}
 func(s *store) chooseCustom(){
  if s.customIndex<0||s.customIndex>=len(s.customItems){return}
  if e:=saveSelection(s.root,s.custom,s.customItems[s.customIndex]);e!=nil{s.customMessage=e.Error();return}
@@ -313,10 +318,12 @@ func(s *store) handleCustom(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:s.backHome();case keyCentre:s.chooseCustom();case keyPrev:s.customMove(s.customIndex-1);case keyNext:s.customMove(s.customIndex+1);case keyPlay:s.openCustomWithRescan(s.custom,true)}}
  if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&(!previewKind(s.custom)||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
 }
-// finishCustom asks the main loop to apply, which it does as Toolbox leaves; true
-// leaves at once (nothing to apply).
+// finishCustom applies from Toolbox: true when Toolbox should leave for the helper.
 func(s *store) finishCustom()bool{
  if !s.customDirty{return true}
- if directApplyAvailable(s.root){s.applyRequested=true;return false}
- s.homeMessage=applyUnavailableMessage;return false
+ if directApplyAvailable(s.root){
+  if e:=requestHandover();e!=nil{s.homeMessage="Couldn't start apply: "+e.Error();return false}
+  s.applyRequested=true;return true
+ }
+ s.homeMessage=applyUpdateMessage;return false
 }

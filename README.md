@@ -2,7 +2,7 @@
 
 A Go card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). One place to browse wallpapers, manage lock screen images, customize fonts, Now Playing and startup artwork.
 
-**Latest beta:** [v0.8.0-beta.2](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.2). Toolbox is now a takeover app like Customizer and applies by itself on current Q2 Pod. Physical-device acceptance is pending.
+**Latest beta:** [v0.8.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.1), which needs Q2 Pod with the `handover` capability to apply. Physical-device acceptance is pending.
 
 <!-- q2-readme-screenshots:start -->
 ## Screenshots
@@ -44,11 +44,7 @@ The separate Appearance, Languages, Charging Animation and Settings menus have b
 
 ## Installation and compatibility
 
-Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox.
-
-Toolbox is a **takeover app** (`takeover=1`), as Customizer is: opening it pauses Q2 Pod (music stops), Toolbox runs as root with the screen and keys to itself, and when you leave, **Apply** applies your choices right there before Q2 Pod starts again. No helper row and no firmware change are needed. Keys and the wheel are read from the Q2's own input devices; the touchscreen isn't used inside Toolbox. Q2 Pod turns Wi-Fi off for a takeover, so Toolbox turns it back on (when your Wi-Fi switch is on) a few seconds after it opens, for the wallpaper and boot animation catalogs, and off again before Q2 Pod returns. Hold Return for 2 seconds to leave from anywhere without applying.
-
-The old **Apply Toolbox Changes** helper (`.toolbox-apply/`) is removed at Toolbox's next start, unless Power → Boot to is set to it; then it stays, hidden, so power-on reapplying keeps working. Boot to → **Toolbox** does the same: at power-on it reapplies your choices and goes straight on to Q2 Pod.
+Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root, always hidden (no row in Library → Apps; Power → Boot to still lists it). Choosing **Apply** when you leave Toolbox hands over to the helper through Q2 Pod's `handover` capability: Q2 Pod pauses, the helper applies your selections as root, and Q2 Pod starts again. **Requires Q2 Pod with `handover`** ([pull request](https://github.com/lampsonlnguyen/q2-pod/tree/game-handover)); on firmware without it Apply says to update Q2 Pod and keeps your choices. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
 
 **Before upgrading from v0.5.0-beta.1:** if you previously applied a list backdrop, select Stock for that backdrop with the old version while its original native theme is selected, then apply. The new version does not apply or automatically remove persistent native backdrops. Existing files and ownership receipts are preserved; retired icon overlays are detached only when owned by Toolbox. Language and charging selections are no longer applied or imported. Existing files are not deleted.
 
@@ -79,13 +75,13 @@ Customizer's leftover mounts (from opening Customizer, or Boot to → Customizer
 
 Fonts share their libraries and retain independent selections. CJK fallback is for missing stock glyphs, not replacement of every glyph. Conflicting language packs block CJK activation. Use trusted fonts; structural validation cannot establish safety of every glyph. System font does not replace independent apps' baked fonts.
 
-System fonts, background, artwork and page-dot overlays are temporary: a restart returns them to stock. To keep them, set System settings → Power → Boot to → Toolbox, which reapplies them at every power-on before Q2 Pod starts (hold Play/Pause while powering on to skip it once). CJK uses persistent backups. Choose Stock in the relevant selector to restore. Older Now Playing background overlays without a baseline snapshot must first be restored to Stock before changing page dots. The new release does not activate legacy icon packs; old dot-only palettes can still be selected independently.
+System fonts, background, artwork and page-dot overlays are temporary: a restart returns them to stock. To keep them, set System settings → Power → Boot to → Apply Toolbox Changes, which reapplies them at every power-on before Q2 Pod starts (hold Play/Pause while powering on to skip it once). CJK uses persistent backups. Choose Stock in the relevant selector to restore. Older Now Playing background overlays without a baseline snapshot must first be restored to Stock before changing page dots. The new release does not activate legacy icon packs; old dot-only palettes can still be selected independently.
 
 For boot GIFs, Centre starts the looping preview, Centre again sets the animation, Back cancels. A supported helper prepares the next startup; on older firmware select it in native Display → Appearance → Startup Screen. Never use the old hidden .q2/bootanimations folder. Boot logo and animation remain separate.
 
 ## Controls
 
-Wheel/Previous/Next move the selection. Centre opens or selects. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations open a review that lists them with two choices: **Apply** (first) and **Don't Apply**, which leaves with your choices kept for later. Back on the review stays in Toolbox. Home rows show what each is set to, an orange dot marking a change not yet applied. Apply shows each change and its result, then Q2 Pod starts again. The engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions.
+Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations open a review that lists them with two choices: **Apply** (first) and **Don't Apply**, which leaves Toolbox and keeps your choices for later. Back on the review stays in Toolbox. Home rows show what each is set to, an orange dot marking a change not yet applied. While the apply helper runs it shows each change and its result, then Q2 Pod starts again. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions.
 
 ## Storage and migration
 
@@ -103,9 +99,9 @@ SD/
 To uninstall:
 
 1. In Toolbox, choose Stock for each customization, back out and choose Apply. This matters for the CJK font and the boot logo, which stay after a restart.
-2. If System settings → Power → Boot to is set to Toolbox or Apply Toolbox Changes, set it back to Q2 Pod.
+2. If System settings → Power → Boot to is set to Apply Toolbox Changes, set it back to Q2 Pod.
 3. Remove Toolbox in the App Store, or delete `.toolbox/` from the card. App Store removal deletes only `.toolbox/`.
-4. Delete `.toolbox-apply/` if it is still on the card.
+4. Delete `.toolbox-apply/` from the card. If step 2 was skipped, the helper deletes itself at the next power-on instead.
 
 Shared artwork and backups are kept. For a previously applied retired native backdrop use the previous beta to restore it before removing the old app.
 
