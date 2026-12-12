@@ -325,6 +325,6 @@ func(s *store) finishCustom()bool{
   if e:=requestHandover();e!=nil{s.homeMessage="Couldn't start apply: "+e.Error();return false}
   s.applyRequested=true;return true
  }
- // No handover: the choices are saved and pending; exit cleanly so the user can run the helper row.
- s.customDirty=false;s.homeMessage=applyUpdateMessage;return true
+ // No handover: the choices are saved and pending; stay so the user sees where to apply them.
+ s.customDirty=false;s.homeMessage=applyUpdateMessage;return false
 }
