@@ -10,9 +10,9 @@ import (
 )
 
 func TestApplyHelperQ2app(t *testing.T) {
-	// A visible takeover row in Library > Apps: row=library (else it is on Streaming), no hidden=1.
-	q := applyHelperQ2app
-	if !strings.Contains(q, "takeover=1\n") || strings.Contains(q, "hidden=") || !strings.Contains(q, "\nrow=library\n") || !strings.HasPrefix(q, "name=Apply Toolbox Changes\n") {
+	// The helper is always hidden from Library > Apps.
+	q := applyHelperManifest(nil)
+	if !strings.Contains(q, "takeover=1\n") || !strings.Contains(q, "hidden=1\n") || !strings.Contains(q, "\nrow=library\n") || !strings.HasPrefix(q, "name=Apply Toolbox Changes\n") {
 		t.Fatal(q)
 	}
 	if w := sans14.width(applyHelperMessage); w > 340 {
@@ -25,9 +25,9 @@ func TestApplyHelperCapabilityAndUpgrade(t *testing.T) {
 	manifest := filepath.Join(root, applyHelperDir, "q2app")
 	for _, tc := range []struct { caps, want string }{
 		{"takeover toolboxapply gameview\n", hiddenApplyHelperQ2app},
-		{"takeover toolboxapply2\n", applyHelperQ2app},
+		{"takeover toolboxapply2\n", hiddenApplyHelperQ2app},
 		{"toolboxapply", hiddenApplyHelperQ2app},
-		{"", applyHelperQ2app},
+		{"", hiddenApplyHelperQ2app},
 	} {
 		if err := ensureApplyHelperWithCaps(root, []byte(tc.caps)); err != nil { t.Fatal(err) }
 		b, err := os.ReadFile(manifest)
@@ -43,7 +43,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 	dir := filepath.Join(root, ".toolbox-apply")
 	launcher := filepath.Join(dir, "q2-toolbox-apply")
 	q2app := filepath.Join(dir, "q2app")
-	if b, e := os.ReadFile(q2app); e != nil || string(b) != applyHelperQ2app {
+	if b, e := os.ReadFile(q2app); e != nil || string(b) != hiddenApplyHelperQ2app {
 		t.Fatal(string(b), e)
 	}
 	st, e := os.Stat(launcher)
@@ -72,7 +72,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 	}
 
 	// An older helper (hidden, old launcher, not executable) is repaired.
-	if e := os.WriteFile(q2app, []byte("name=Toolbox Apply\ntakeover=1\nhidden=1\n"), 0644); e != nil {
+	if e := os.WriteFile(q2app, []byte("name=Apply Toolbox Changes\nrow=library\ntakeover=1\n"), 0644); e != nil {
 		t.Fatal(e)
 	}
 	if e := os.WriteFile(launcher, []byte("#!/bin/sh\nexec /mnt/mmc/.toolbox/q2-toolbox --apply-customizations\n"), 0644); e != nil {
@@ -84,7 +84,7 @@ func TestEnsureApplyHelper(t *testing.T) {
 	if e := ensureApplyHelperWithCaps(root, nil); e != nil {
 		t.Fatal(e)
 	}
-	if b, _ := os.ReadFile(q2app); string(b) != applyHelperQ2app {
+	if b, _ := os.ReadFile(q2app); string(b) != hiddenApplyHelperQ2app {
 		t.Fatal(string(b))
 	}
 	if st, _ := os.Stat(launcher); st.Mode().Perm() != 0755 {
