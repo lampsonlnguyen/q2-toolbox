@@ -14,6 +14,7 @@ type customizationStatus struct {
  Phase string
  Desired map[customKind]string
  LastApplied map[customKind]string
+ CJKSize int64 `json:",omitempty"`
  Error string
  Updated string
 }
@@ -57,7 +58,12 @@ func applyCustomizations(root string)error{
  for _,k:=range appliedKinds{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
  s.Desired[fontSizeKey]=p.desired[fontSizeKey];s.Desired[themeFontsKey]=p.desired[themeFontsKey]
- cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
+ // Fast-path persistent CJK font on clean boot: skip re-reading/hashing 20-30 MB of TTFs
+ // when q2-cjk.ttf is already applied and unchanged.
+ skipCJK:=!customPending(root)&&s.Phase=="applied"&&s.LastApplied!=nil&&s.LastApplied[customCJK]==s.Desired[customCJK]
+ if skipCJK&&s.Desired[customCJK]!=""{if st,se:=os.Lstat(filepath.Join("/mnt/data",cjkPersistentName));se!=nil||!st.Mode().IsRegular()||st.Size()<12||(s.CJKSize>0&&st.Size()!=s.CJKSize){skipCJK=false}}
+ var cjk cjkPlan;var cjkErr error
+ if !skipCJK{cjk,cjkErr=prepareCJK(root,"/mnt/data")}
  pictures,e:=prepareNativePicturesScoped(root,"/mnt/data",false);if e!=nil{return fail(e)}
  s.Phase="prepared";s.Error=""
  if e=writeCustomStatus(root,s);e!=nil{return fail(e)}
@@ -65,8 +71,9 @@ func applyCustomizations(root string)error{
  // Temporary overlays committed; report them even if a persistent write fails.
  if s.LastApplied==nil{s.LastApplied=map[customKind]string{}}
  for k,n:=range p.desired{s.LastApplied[k]=n}
- if e=applyCJK("/mnt/data",cjk);e!=nil{return fail(e)}
- if cjk.selected{s.LastApplied[customCJK]=cjk.name}
+ if cjkErr!=nil{return fail(cjkErr)}
+ if !skipCJK{if e=applyCJK("/mnt/data",cjk);e!=nil{return fail(e)}}
+ if cjk.selected{s.LastApplied[customCJK]=cjk.name;if cjk.name==""{s.CJKSize=0}else{s.CJKSize=int64(len(cjk.data))}}
  if pictures.logo!=nil{if e=applyCardPicture(*pictures.logo);e!=nil{return fail(e)}}
  // The native logo source is published, not a claim the splash has already changed.
  if pictures.logo!=nil{s.LastApplied[customLogo]=pictures.logoName}

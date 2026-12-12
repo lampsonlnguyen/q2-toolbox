@@ -104,10 +104,10 @@ func TestHomeStatesAndReview(t *testing.T){
  if ks:=pendingKinds(root,st);len(ks)!=1||ks[0]!=fontSizeKey{t.Fatal("size pending",ks)}
  if title,v:=pendingLabel(root,fontSizeKey);title!="Font Size"||v!="Large"{t.Fatal("size label",title,v)}
  st.LastApplied[fontSizeKey]="large";if _,p:=s.rowState(fonts,st);p{t.Fatal("applied size still pending")}
- // Back opens the review on Apply; a touch on it, without firmware handover, says to update and stays.
+ // Back opens the review on Apply; choosing Apply exits Toolbox cleanly even without handover.
  s.press(keyReturn);if !s.menuExitPrompt||s.confirmRow!=0{t.Fatal("review opens on Apply")}
  y:=reviewChoices(len(pendingKinds(root,readCustomStatus(root))))+5;s.handle(event{kind:'t',act:'d',x:100,y:y},&wheelMotion{})
- if s.handle(event{kind:'t',act:'u',x:100,y:y},&wheelMotion{})||s.menuExitPrompt||s.homeMessage!=applyUpdateMessage{t.Fatal("touch Apply",s.menuExitPrompt,s.homeMessage)}
+ if !s.handle(event{kind:'t',act:'u',x:100,y:y},&wheelMotion{})||s.menuExitPrompt||s.homeMessage!=applyUpdateMessage{t.Fatal("touch Apply",s.menuExitPrompt,s.homeMessage)}
  if w:=sans14.width(applyUpdateMessage);w>viewW-36-15-12{t.Fatal("update message too wide for the strip",w)}
  // Don't Apply leaves Toolbox with the choices kept.
  if !s.handle(event{kind:'k',act:'u',code:keyReturn},&wheelMotion{units:1}){t.Fatal("after Apply, Back leaves")}

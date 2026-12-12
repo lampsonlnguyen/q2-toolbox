@@ -40,6 +40,7 @@ func TestCombinedLayoutSwitchAndRestore(t *testing.T){
  p:=overlayPlan{};if e:=addPageOverlays(&p,tmp,m,true,&colors);e!=nil{t.Fatal(e)}
  if e:=executeOverlay(tmp,p,m);e!=nil{t.Fatal(e)}
  b,e:=os.ReadFile(filepath.Join(tmp,"playing_page.bin"));if e!=nil||!bytes.Contains(b,[]byte("menu_coverflowdown"))||!bytes.Contains(b,[]byte("#123456")){t.Fatal("combined layout",e)}
+ if b,e:=os.ReadFile(filepath.Join(tmp,"classic-light_playing_page.bin"));e!=nil||!bytes.Contains(b,[]byte("menu_coverflowdown")){t.Fatal("missing background on classic-light_playing_page.bin",e)}
  p=overlayPlan{};if e=addPageOverlays(&p,tmp,m,false,&colors);e!=nil{t.Fatal(e)}
  if e=executeOverlay(tmp,p,m);e!=nil{t.Fatal(e)}
  b,e=os.ReadFile(filepath.Join(tmp,"playing_page.bin"));if e!=nil||bytes.Contains(b,[]byte("menu_coverflowdown"))||!bytes.Contains(b,[]byte("#123456")){t.Fatal("background not independently restored",e)}

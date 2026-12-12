@@ -310,7 +310,7 @@ func(s *store) drawCustom(im *image.RGBA){
  active,_:=selected(s.root,s.custom);top:=barHeight()+12;start:=s.customIndex/5*5
  for i:=start;i<len(s.customItems)&&i<start+5;i++{y:=top+(i-start)*42;ink:=ui.ink;label:=s.customItems[i];if label==""{label="Stock"};if active==s.customItems[i]{label="* "+label};if i==s.customIndex{chosenRow(im,y,42);ink=ui.pickInk};width:=310;if previewKind(s.custom){width=180};rowFace().text(im,rowX(),y,width,42,alignLeft,label,ink)}
  scrollbar(im,top+2,5*42-4,s.customIndex,5,len(s.customItems))
- if previewKind(s.custom){rect(im,230,top+15,128,98,ui.rest);if s.customPreview!=nil{draw.Draw(im,image.Rect(230,top+15,230+s.customPreview.Bounds().Dx(),top+15+s.customPreview.Bounds().Dy()),s.customPreview,image.Point{},draw.Src)};sans14.text(im,294,top+116,138,24,alignCentre,"Live preview",ui.quiet);if fontKind(s.custom)&&s.fontCoverage!=""{sans14.text(im,294,top+142,144,24,alignCentre,s.fontCoverage,ui.quiet)};if s.custom==customBG{sans14.text(im,294,top+142,138,24,alignCentre,"Minimal / Modern",ui.quiet)}}
+ if previewKind(s.custom){rect(im,230,top+15,128,98,ui.rest);if s.customPreview!=nil{draw.Draw(im,image.Rect(230,top+15,230+s.customPreview.Bounds().Dx(),top+15+s.customPreview.Bounds().Dy()),s.customPreview,image.Point{},draw.Src)};sans14.text(im,294,top+116,138,24,alignCentre,"Live preview",ui.quiet);if fontKind(s.custom)&&s.fontCoverage!=""{sans14.text(im,294,top+142,144,24,alignCentre,s.fontCoverage,ui.quiet)};if s.custom==customBG{sans14.text(im,294,top+142,138,24,alignCentre,"All themes",ui.quiet)}}
  sans14.text(im,viewW/2,top+212,345,34,alignCentre,s.customMessage,ui.quiet);sans14.text(im,viewW/2,top+246,345,22,alignCentre,"Play: rescan   Back: menu",ui.quiet)
 }
 func(s *store) handleCustom(e event,w *wheelMotion)bool{
@@ -325,6 +325,6 @@ func(s *store) finishCustom()bool{
   if e:=requestHandover();e!=nil{s.homeMessage="Couldn't start apply: "+e.Error();return false}
   s.applyRequested=true;return true
  }
- // No handover: the choices are saved and pending; the helper row applies them.
- s.customDirty=false;s.homeMessage=applyUpdateMessage;return false
+ // No handover: the choices are saved and pending; exit cleanly so the user can run the helper row.
+ s.customDirty=false;s.homeMessage=applyUpdateMessage;return true
 }
