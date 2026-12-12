@@ -118,7 +118,7 @@ func reviewChoices(n int)int{
 // drawReview lists what an apply would change, then Keep Pending (first, as the prompt had it) and Apply.
 func(s *store) drawReview(im *image.RGBA,st customizationStatus){
  titleBar(im,tr("Apply Changes"))
- sub:="Applied from Apps > Apply Toolbox Changes";if directApplyAvailable(s.root){sub="Q2 Pod pauses, applies these, starts again"}
+ sub:="Firmware update required to apply";if directApplyAvailable(s.root){sub="Q2 Pod pauses, applies these, starts again"}else if s.homeMessage!=""{sub=s.homeMessage}
  sans14.text(im,rowX(),barHeight()+6,viewW-rowX()-12,24,alignLeft,sub,ui.quiet)
  ks:=pendingKinds(s.root,st);y:=barHeight()+32
  if len(ks)==0{sans14.text(im,rowX(),y,300,34,alignLeft,"Same as the last apply",ui.quiet)}
@@ -158,7 +158,7 @@ func(s *store) openSection(){
 func(s *store) handleHome(e event,w *wheelMotion)bool{
  if s.menuExitPrompt {
   chosen:=false;if e.kind=='t'{chosen=s.reviewTouch(e)}else{chosen=s.prompted(e,w)}
-  if chosen{s.menuExitPrompt=false;s.finishCustom();return false}
+  if chosen{s.finishCustom();if s.applyRequested{s.menuExitPrompt=false}else{s.confirm=true;s.menuExitPrompt=true};return false}
   if !s.confirm{s.menuExitPrompt=false;if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{return false};return true}
   return false
  }
@@ -191,7 +191,7 @@ func(s *store) loadFontScalePreview(){
  if s.fontScaleIndex<0||s.fontScaleIndex>=len(fontScaleOptions){return}
  path:=fontTarget;kind:=customFont;id:=fontScaleOptions[s.fontScaleIndex].id
  if n,e:=selected(s.root,customFont);e==nil&&n!=""{if p,err:=customAssetPath(s.root,customFont,n);err==nil{path=p}else{return}}
- if path==fontTarget{if p:=filepath.Join(customTmp,"original-font.ttf");func()bool{st,e:=os.Lstat(p);return e==nil&&st.Mode().IsRegular()}(){path=p}}
+ if path==fontTarget{if p:=filepath.Join(customTmp,"original-font.ttf");func()bool{st,e:=os.Lstat(p);return e==nil&&st.Mode().IsRegular()&&st.Mode().Perm()&0111!=0}(){path=p}}
  if p,e:=makeFontFilePreview(kind,path,id,id!=""||path!=fontTarget,ui.rest,ui.ink);e==nil{s.customPreview=p.image}
 }
 func(s *store) fontScaleMove(i int){i=min(max(i,0),len(fontScaleOptions)-1);if i!=s.fontScaleIndex{s.fontScaleIndex=i;s.loadFontScalePreview()}}
@@ -297,6 +297,8 @@ func(s *store) handleCustom(e event,w *wheelMotion)bool{
 }
 func(s *store) finishCustom(){
  if !s.customDirty{return}
+ if b,e:=os.ReadFile(addonCapsPath);e!=nil||!supportsToolboxApply(b){s.homeMessage=applyHelperMessage;return}
+ if e:=ensureApplyHelper(s.root);e!=nil{s.homeMessage="Could not prepare apply helper";return}
  if directApplyAvailable(s.root){s.applyRequested=true;return}
- s.homeMessage=applyHelperMessage
+ s.homeMessage="Apply helper unavailable; changes saved"
 }
