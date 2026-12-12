@@ -2,7 +2,7 @@
 
 A Go card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). One place to browse wallpapers, manage lock screen images, customize fonts, Now Playing and startup artwork.
 
-**Published beta:** [v0.5.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.5.0-beta.1). The simplified scope below describes the development branch after that release. Physical-device acceptance is pending.
+**Latest beta:** [v0.8.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.8.0-beta.1), which needs Q2 Pod with the `handover` capability to apply. Physical-device acceptance is pending.
 
 <!-- q2-readme-screenshots:start -->
 ## Screenshots
@@ -29,7 +29,8 @@ Toolbox
 ├── Fonts
 │   ├── System Font
 │   ├── CJK Font
-│   └── Font Size (XL / L / Default / S / XS)
+│   ├── Font Size (XL / L / Default / S / XS)
+│   └── Theme Fonts (On / Off)
 ├── Now Playing
 │   ├── Background
 │   ├── Default Album Art
@@ -43,7 +44,7 @@ The separate Appearance, Languages, Charging Animation and Settings menus have b
 
 ## Installation and compatibility
 
-Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root. Firmware advertising `toolboxapply` hides this helper from Library → Apps and launches it when you confirm Apply inside Toolbox. It uses the existing Go binary, applies your selections as root, and restarts Q2 Pod. On older firmware the helper remains visible as **Apply Toolbox Changes** after the next card scan (restart, USB storage, or App Store install/removal), so customizations can still be applied. Upgrading or downgrading firmware updates the manifest on the next Toolbox launch. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
+Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/releases/latest) and extract to the microSD root. The ZIP holds only `.toolbox/`, as an App Store install does. Open Library → Apps → Toolbox. At each start Toolbox writes its apply helper, `.toolbox-apply/`, to the card root, always hidden (no row in Library → Apps; Power → Boot to still lists it). Choosing **Apply** when you leave Toolbox hands over to the helper through Q2 Pod's `handover` capability: Q2 Pod pauses, the helper applies your selections as root, and Q2 Pod starts again. **Requires Q2 Pod with `handover`** ([pull request](https://github.com/lampsonlnguyen/q2-pod/tree/game-handover)); on firmware without it Apply says to update Q2 Pod and keeps your choices. If Toolbox is removed, the helper removes itself the next time it runs. Toolbox does not alter the boot target automatically.
 
 **Before upgrading from v0.5.0-beta.1:** if you previously applied a list backdrop, select Stock for that backdrop with the old version while its original native theme is selected, then apply. The new version does not apply or automatically remove persistent native backdrops. Existing files and ownership receipts are preserved; retired icon overlays are detached only when owned by Toolbox. Language and charging selections are no longer applied or imported. Existing files are not deleted.
 
@@ -58,7 +59,7 @@ Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/r
 
 | Feature | SD card source | Behavior |
 | --- | --- | --- |
-| System Font | `.toolbox/fonts/` | Trusted TTF up to 16 MiB, actual font preview, temporary system font overlay, Stock restores |
+| System Font | `.toolbox/fonts/` | TrueType TTF up to 16 MiB (the firmware's own checks; fonts the preview renderer can't read still apply), font preview, temporary overlay of default.ttf and, with Theme Fonts on, bold.ttf and classic-light.ttf; Stock restores |
 | CJK Font | `.toolbox/cjk-fonts/` or fonts/ | TTF up to 16 MiB/64 tables, sample glyph coverage, persistent fallback at /mnt/data/q2-cjk.ttf, verified original backup and restore |
 | Now Playing Background | `.toolbox/backgrounds/` | PNG/JPEG, crop to 375×288, legacy overlay primarily for Minimal/Modern |
 | Default Album Art | `.toolbox/covers/` | PNG/JPEG, generates seven stock sizes for missing artwork |
@@ -66,7 +67,11 @@ Download the [latest toolbox.zip](https://github.com/lampsonlnguyen/q2-toolbox/r
 | Boot Logo | `.toolbox/boot-logos/` | 320×375 JPEG ≤512 KiB published to Q2Pod/boot/boot-logo.jpg; firmware syncs on card mount |
 | Boot Animation | `bootanimations/` | Online/local GIFs, 375×320, ≤512 KiB, ≤3 seconds, looping preview before selection |
 
-Font Size offers XL (130%), L (115%), Default (100% Q2-normalized metrics), S (90%) and XS (80%). Selecting a size adjusts private staged TTF copies; originals are unchanged. Without a saved size, custom font metrics are preserved. Stock + Default removes the system font overlay. Stock CJK restores the original owned fallback or leaves unmanaged fonts alone. A legacy mounted system font without a stock snapshot may require Stock + Default and apply before choosing a stock size. Font selection, previews and migration use bounded random-access/streamed file reads; apply retains existing bounded transactional byte buffers. Physical sizing and RAM usage remain unverified.
+Font Size offers XL (130%), L (115%), Default (100%), S (90%) and XS (80%). Q2 Pod draws a face at pixel height ÷ (ascent − descent), so a font is sized by its line, not its em: Toolbox gives a custom font the line that puts its capitals at stock's share (183 of 299), so **Default looks the size of stock** whatever the font's own spacing, and the other sizes scale from there. A font with no cap height falls back to stock's line per em. Stock + a size scales stock's own line; Stock + Default removes the overlay. The CJK fallback always gets stock's line per em, as a language pack's cjk.ttf has, and never takes Font Size: it is persistent while the system font overlay is not. Physical sizing and RAM use remain unverified on a Q2.
+
+**Theme Fonts** (on by default): Classic draws its labels in classic-light.ttf, and bold labels (Modern's Now Playing title) use bold.ttf, so replacing default.ttf alone leaves those unchanged. With Theme Fonts on, the system font also replaces both, sized to each face's capitals. Fonts over 6 MB, or without Basic Latin, are not used for them. The firmware assumes those faces have their own character sets, so characters your font lacks there draw blank.
+
+Customizer's leftover mounts (from opening Customizer, or Boot to → Customizer) are detached before an apply; with Boot to → Customizer they return at the next power-on.
 
 Fonts share their libraries and retain independent selections. CJK fallback is for missing stock glyphs, not replacement of every glyph. Conflicting language packs block CJK activation. Use trusted fonts; structural validation cannot establish safety of every glyph. System font does not replace independent apps' baked fonts.
 
@@ -76,7 +81,7 @@ For boot GIFs, Centre starts the looping preview, Centre again sets the animatio
 
 ## Controls
 
-Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations open a review that lists them, with Keep Pending first and Apply under it. Home rows show what each is set to, an orange dot marking a change not yet applied. While the apply helper runs it shows each change and its result. On compatible firmware Apply restarts Q2 Pod automatically; otherwise open Library → Apps → Apply Toolbox Changes. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions or forcibly kill the UI.
+Wheel/Previous/Next move the selection. Centre opens or selects. Touch selects and opens rows. Play/Pause performs context-specific refresh, rescan, favorite or export actions. Back returns to the parent; at the root, pending customizations open a review that lists them with two choices: **Apply** (first) and **Don't Apply**, which leaves Toolbox and keeps your choices for later. Back on the review stays in Toolbox. Home rows show what each is set to, an orange dot marking a change not yet applied. While the apply helper runs it shows each change and its result, then Q2 Pod starts again. The hidden engine preserves validation, ownership checks, rollback and pending state. It does not rewrite firmware partitions.
 
 ## Storage and migration
 
@@ -93,10 +98,10 @@ SD/
 
 To uninstall:
 
-1. In Toolbox, choose Stock for each customization, back out and choose Apply, then on older firmware only open Library → Apps → Apply Toolbox Changes. This matters for the CJK font and the boot logo, which stay after a restart.
+1. In Toolbox, choose Stock for each customization, back out and choose Apply. This matters for the CJK font and the boot logo, which stay after a restart.
 2. If System settings → Power → Boot to is set to Apply Toolbox Changes, set it back to Q2 Pod.
 3. Remove Toolbox in the App Store, or delete `.toolbox/` from the card. App Store removal deletes only `.toolbox/`.
-4. On older firmware tap Apply Toolbox Changes once more to remove the orphaned helper; on compatible firmware delete `.toolbox-apply/` from the card manually. If step 2 was skipped, the helper deletes itself at the next power-on instead.
+4. Delete `.toolbox-apply/` from the card. If step 2 was skipped, the helper deletes itself at the next power-on instead.
 
 Shared artwork and backups are kept. For a previously applied retired native backdrop use the previous beta to restore it before removing the old app.
 

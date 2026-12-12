@@ -104,11 +104,13 @@ func TestHomeStatesAndReview(t *testing.T){
  if ks:=pendingKinds(root,st);len(ks)!=1||ks[0]!=fontSizeKey{t.Fatal("size pending",ks)}
  if title,v:=pendingLabel(root,fontSizeKey);title!="Font Size"||v!="Large"{t.Fatal("size label",title,v)}
  st.LastApplied[fontSizeKey]="large";if _,p:=s.rowState(fonts,st);p{t.Fatal("applied size still pending")}
- // Back opens the review on Keep Pending; a touch on its second row applies.
- s.press(keyReturn);if !s.menuExitPrompt||s.confirmRow!=0{t.Fatal("review opens on Keep Pending")}
- y:=reviewChoices(len(pendingKinds(root,readCustomStatus(root))))+38+5;s.handle(event{kind:'t',act:'d',x:100,y:y},&wheelMotion{});s.handle(event{kind:'t',act:'u',x:100,y:y},&wheelMotion{})
- if s.menuExitPrompt||s.homeMessage!=applyHelperMessage{t.Fatal("touch Apply",s.menuExitPrompt,s.homeMessage)}
- if w:=sans14.width(applyHelperMessage);w>viewW-36-15-12{t.Fatal("helper message too wide for the strip",w)}
+ // Back opens the review on Apply; a touch on it, without firmware handover, says to update and stays.
+ s.press(keyReturn);if !s.menuExitPrompt||s.confirmRow!=0{t.Fatal("review opens on Apply")}
+ y:=reviewChoices(len(pendingKinds(root,readCustomStatus(root))))+5;s.handle(event{kind:'t',act:'d',x:100,y:y},&wheelMotion{})
+ if s.handle(event{kind:'t',act:'u',x:100,y:y},&wheelMotion{})||s.menuExitPrompt||s.homeMessage!=applyUpdateMessage{t.Fatal("touch Apply",s.menuExitPrompt,s.homeMessage)}
+ if w:=sans14.width(applyUpdateMessage);w>viewW-36-15-12{t.Fatal("update message too wide for the strip",w)}
+ // Don't Apply leaves Toolbox with the choices kept.
+ s.press(keyReturn);s.press(keyNext);if n,_:=selected(root,customFont);!s.handle(event{kind:'k',act:'u',code:keyCentre},&wheelMotion{units:1})||n!="Inter.ttf"||s.applyRequested{t.Fatal("Don't Apply")}
  // An apply that ended applied set all it was asked for, a Stock logo too, which LastApplied skips.
  done:=customizationStatus{Phase:"applied",Desired:map[customKind]string{customFont:"Inter.ttf",fontSizeKey:"large"},LastApplied:map[customKind]string{customLogo:"old.png"}}
  if ks:=pendingKinds(root,done);len(ks)!=0{t.Fatal("pending after an apply",ks)}

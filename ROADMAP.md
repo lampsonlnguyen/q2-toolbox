@@ -37,6 +37,16 @@ Go only, CGO_ENABLED=0. One visible Toolbox app. No firmware changes without exp
 | Boot animations | Verified catalog, looping preview, supported helper | Activation, cold boot, firmware fallback |
 | Apply/restore engine | M2 transactional overlays, persistent receipts | Physical mount, flash, recovery |
 
+## v0.8.0-beta.1
+
+- [x] Size custom fonts by cap height (Default = stock's capitals); CJK fallback at stock's line per em, never Font Size.
+- [x] Theme Fonts: system font over bold.ttf and classic-light.ttf, each sized to its face.
+- [x] Firmware-equivalent font checks; preview parser failures no longer reject a font.
+- [x] Detach Customizer's own leftover mounts before an apply.
+- [x] Apply from inside Toolbox via firmware `handover`; exit review is Apply / Don't Apply; helper always hidden.
+- [ ] Firmware `handover` merged upstream (lampsonlnguyen/q2-pod branch game-handover).
+- [ ] Verify sizing, Theme Fonts and hand-over on a Q2.
+
 ## Retired work
 
 M4 list backdrop, M5 general icon packs, M6 custom languages and charging animations, M7 standalone auto-apply/restart/reset/storage settings are out of scope. Do not resume them without the owner explicitly requesting them. The firmware's existing language, theme and boot controls are not replaced. Storage management remains an existing wallpaper-browser action, not a top-level section.

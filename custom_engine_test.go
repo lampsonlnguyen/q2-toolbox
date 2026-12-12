@@ -110,5 +110,11 @@ func TestEngineLockAndLargePackPlan(t *testing.T){
  for _,v:=range overlayTargets(){if e:=p.add(v.key,nil);e!=nil{t.Fatal(e)}}
  icons:=make([]packAsset,512);for i:=range icons{icons[i]=packAsset{fmt.Sprintf("icon_%d.png",i),[]byte("test")}}
  charge:=make([]packAsset,12);for i:=range charge{charge[i]=packAsset{fmt.Sprintf("big_charge%d.png",i+1),[]byte("test")}}
- if e:=addPackOverlays(&p,icons,charge);e!=nil||len(p.changes)!=534{t.Fatal("512-asset pack plus dedicated targets",len(p.changes),e)}
+ if e:=addPackOverlays(&p,icons,charge);e!=nil||len(p.changes)!=536{t.Fatal("512-asset pack plus dedicated targets",len(p.changes),e)}
+}
+func TestCustomizerMountsDetachedOnly(t *testing.T){
+ _,m:=overlayFixture(t)
+ m.mounted[fontTarget]="/tmp/q2-custom-font.ttf";m.mounted[bgTarget]="/elsewhere/np.png"
+ if e:=detachCustomizer(m);e!=nil{t.Fatal(e)}
+ if m.mounted[fontTarget]!=""||m.mounted[bgTarget]!="/elsewhere/np.png"{t.Fatal("wrong detach",m.mounted)}
 }

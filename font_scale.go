@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -209,39 +208,6 @@ func sfntChecksum(f *os.File, off, length int64) (uint32, error) {
 	return sum, nil
 }
 
-func computeScaledMetrics(upm, origAsc, origDesc int, scaleID string) (int16, int16, error) {
-	opt, ok := fontScaleByID(scaleID)
-	if !ok {
-		return 0, 0, errors.New("Invalid font size")
-	}
-	if opt.pct == 0 {
-		return int16(origAsc), int16(origDesc), nil
-	}
-	if upm < 16 || upm > 16384 {
-		return 0, 0, errors.New("Invalid font unitsPerEm")
-	}
-	targetSpan := int(math.Round(float64(upm) * (299.0 / 256.0) * (100.0 / float64(opt.pct))))
-	if targetSpan < 16 {
-		targetSpan = 16
-	}
-	if targetSpan > 32000 {
-		targetSpan = 32000
-	}
-	ascRatio := 230.0 / 299.0
-	if origAsc > 0 && origDesc < 0 {
-		r := float64(origAsc) / float64(origAsc-origDesc)
-		if r < 0.70 {
-			r = 0.70
-		} else if r > 0.85 {
-			r = 0.85
-		}
-		ascRatio = r
-	}
-	newAsc := int16(math.Round(float64(targetSpan) * ascRatio))
-	newDesc := -int16(targetSpan - int(newAsc))
-	return newAsc, newDesc, nil
-}
-
 func fontScaleConfigured(root string)(bool,error){
  _,e:=os.Lstat(fontScalePath(root));if os.IsNotExist(e){return false,nil};return e==nil,e
 }
@@ -251,29 +217,16 @@ func sumFontBytes(b []byte)uint32{
  if len(b)>0{var tail [4]byte;copy(tail[:],b);sum+=binary.BigEndian.Uint32(tail[:])}
  return sum
 }
-// Rewrite only private staged bytes, after complete validation. No mount
-// or persistent file is touched here. The existing engines own all writes.
-func scaleFontBytes(k customKind,b []byte,id string)([]byte,error){
- if _,e:=validatedFont(k,b);e!=nil{return nil,e}
- n:=int(binary.BigEndian.Uint16(b[4:]));type tbl struct{idx,off,size int};tabs:=map[string]tbl{}
- for i:=0;i<n;i++{r:=b[12+16*i:];tabs[string(r[:4])]=tbl{i,int(binary.BigEndian.Uint32(r[8:])),int(binary.BigEndian.Uint32(r[12:]))}}
- head,hhea:=tabs["head"],tabs["hhea"]
- asc,desc,e:=computeScaledMetrics(int(binary.BigEndian.Uint16(b[head.off+18:])),int(int16(binary.BigEndian.Uint16(b[hhea.off+4:]))),int(int16(binary.BigEndian.Uint16(b[hhea.off+6:]))),id);if e!=nil{return nil,e}
- if int(asc)-int(desc)<256{return nil,errors.New("Scaled font metrics below firmware minimum")}
- // Directory validation rejects overlapping tables; it is safe to edit.
- binary.BigEndian.PutUint16(b[hhea.off+4:],uint16(asc));binary.BigEndian.PutUint16(b[hhea.off+6:],uint16(desc))
- binary.BigEndian.PutUint32(b[head.off+8:],0)
- update:=func(t tbl){binary.BigEndian.PutUint32(b[12+16*t.idx+4:],sumFontBytes(b[t.off:t.off+t.size]))}
- if t,ok:=tabs["OS/2"];ok&&t.size>=78{
-  binary.BigEndian.PutUint16(b[t.off+74:],uint16(asc));binary.BigEndian.PutUint16(b[t.off+76:],uint16(-desc));update(t)
- }
- update(head);update(hhea)
- binary.BigEndian.PutUint32(b[head.off+8:],uint32(0xB1B0AFBA)-sumFontBytes(b))
- if e:=validateFontBytes(k,b);e!=nil{return nil,e};return b,nil
-}
-func selectedScaledFont(root string,k customKind,b []byte)([]byte,error){
+// systemFontBytes sizes a custom system font: capitals as stock's at the saved Font Size.
+func systemFontBytes(root string,b []byte)([]byte,error){
  id,e:=selectedFontScale(root);if e!=nil{return nil,e}
- configured,e:=fontScaleConfigured(root);if e!=nil{return nil,e}
- if !configured{return b,validateFontBytes(k,b)}
- return scaleFontBytes(k,b,id)
+ return fitFontBytes(customFont,b,id,fitCap,stockCapRatio)
 }
+// stockFontBytes scales stock's own face by the Font Size percentage.
+func stockFontBytes(b []byte,id string)([]byte,error){return fitFontBytes(customFont,b,id,fitRelative,0)}
+// cjkFontBytes gives a CJK fallback stock's line per em, as a language pack's cjk.ttf has. It
+// is persistent while the system font overlay is not, so it never takes Font Size: after a
+// restart it still sits beside stock's own CJK at stock's size.
+func cjkFontBytes(b []byte)([]byte,error){return fitFontBytes(customCJK,b,"",fitEm,0)}
+// scaleFontBytes is a custom system font at Font Size id (tests and previews).
+func scaleFontBytes(k customKind,b []byte,id string)([]byte,error){return fitFontBytes(k,b,id,fitCap,stockCapRatio)}

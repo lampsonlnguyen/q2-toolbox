@@ -30,9 +30,10 @@ func TestCJKSelectionApplyAndRestore(t *testing.T){
  if e=os.WriteFile(filepath.Join(customDir(root,customFont),"sample.ttf"),goregular.TTF,0600);e!=nil{t.Fatal(e)}
  if e=saveSelection(root,customCJK,"sample.ttf");e!=nil{t.Fatal(e)}
  if n,e:=selected(root,customFont);e!=nil||n!=""{t.Fatal("system selection changed",n,e)}
- p,e=prepareCJK(root,data);if e!=nil||!p.selected||!bytes.Equal(p.data,goregular.TTF){t.Fatal("prepare",e)}
+ want,_:=cjkFontBytes(bytes.Clone(goregular.TTF))
+ p,e=prepareCJK(root,data);if e!=nil||!p.selected||!bytes.Equal(p.data,want){t.Fatal("prepare",e)}
  if e=applyCJK(data,p);e!=nil{t.Fatal(e)}
- b,e:=os.ReadFile(old);if e!=nil||!bytes.Equal(b,goregular.TTF){t.Fatal("copy",e)}
+ b,e:=os.ReadFile(old);if e!=nil||!bytes.Equal(b,want){t.Fatal("copy",e)}
  if e=saveSelection(root,customCJK,"");e!=nil{t.Fatal(e)}
  p,e=prepareCJK(root,data);if e!=nil{t.Fatal(e)}
  if e=applyCJK(data,p);e!=nil{t.Fatal(e)}

@@ -35,7 +35,7 @@ func prepareCJK(root,dataDir string)(cjkPlan,error){
  var b []byte
  if n!=""{
   b,e=readCustomAsset(root,customCJK,n);if e!=nil{return p,e}
-  b,e=selectedScaledFont(root,customCJK,b);if e!=nil{return p,e}
+  b,e=cjkFontBytes(b);if e!=nil{return p,e}
   if e=checkCJKLanguagePacks(root,b);e!=nil{return p,e}
  }
  old,actual,e:=readPersistent(filepath.Join(dataDir,cjkPersistentName),cjkFontLimit);if e!=nil{return p,e}

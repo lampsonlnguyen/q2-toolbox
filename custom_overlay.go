@@ -19,6 +19,7 @@ import (
 type overlayTarget struct { key, dst string; limit int }
 func overlayTargets() []overlayTarget {
  out:=[]overlayTarget{{"font.ttf",fontTarget,fontAssetLimit},{"np.png",bgTarget,4*1024*1024},{"playing_page.bin",pageTarget,262144}}
+ out=append(out,themeFontTargets...)
  for _,c:=range coverSizes {out=append(out,overlayTarget{"cover-"+c.name+".png",filepath.Join(coverTargetDir,c.name+".png"),1024*1024})}
  return out
 }
@@ -91,11 +92,13 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
  for _,k:=range []customKind{customFont,customBG,customCover,customDots}{
   n,e:=selected(root,k);if e!=nil{return p,e};p.desired[k]=n
  }
- var font,bg []byte
- scale,e:=selectedFontScale(root);if e!=nil{return p,e};p.desired[customKind("font-size")]=scale
+ var font,bg,raw []byte
+ scale,e:=selectedFontScale(root);if e!=nil{return p,e};p.desired[fontSizeKey]=scale
+ themeFonts,e:=themeFontsSetting(root);if e!=nil{return p,e};p.desired[themeFontsKey]=themeFonts
  if n:=p.desired[customFont];n!=""{
   b,e:=readCustomAsset(root,customFont,n);if e!=nil{return p,e}
-  font,e=selectedScaledFont(root,customFont,b);if e!=nil{return p,e}
+  raw=bytes.Clone(b)
+  font,e=systemFontBytes(root,b);if e!=nil{return p,e}
   // A custom overlay may not supply a trustworthy stock baseline. A later stock-size change needs Stock/Default first.
   on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e};if !on{if e=ops.check(fontTarget);e!=nil{return p,e};orig,e:=ops.read(fontTarget,fontAssetLimit);if e==nil&&fontData(orig)==nil{if e=atomicFile(filepath.Join(tmp,"original-font.ttf"),orig);e!=nil{return p,e}}}
  }else if scale!=""{
@@ -111,13 +114,14 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
    if e==nil{if e=fontData(b);e==nil{e=atomicFile(baseline,b)}}
   }
   if e!=nil{return p,e}
-  font,e=scaleFontBytes(customFont,b,scale);if e!=nil{return p,e}
+  font,e=stockFontBytes(b,scale);if e!=nil{return p,e}
  }
  if n:=p.desired[customBG];n!=""{
   b,e:=readCustomAsset(root,customBG,n);if e!=nil{return p,e};im,e:=backgroundImage(b);if e!=nil{return p,e}
   var out bytes.Buffer;if e=png.Encode(&out,backgroundScale(im,375,288));e!=nil{return p,e};bg=out.Bytes()
  }
  for _,c:=range []overlayChange{{"font.ttf",font},{"np.png",bg}}{if e:=p.add(c.key,c.data);e!=nil{return p,e}}
+ if e=addThemeFontOverlays(&p,tmp,ops,raw,scale,themeFonts!="off");e!=nil{return p,e};raw=nil
  dots,e:=selectedDots(root,p.desired[customDots],p.desired[customIcons]);if e!=nil{return p,e}
  if e=addPageOverlays(&p,tmp,ops,bg!=nil,dots);e!=nil{return p,e}
  // Retired packs are never activated again; detach only owned legacy mounts.
@@ -279,4 +283,16 @@ func addPageOverlays(p *overlayPlan,tmp string,ops overlayOps,background bool,do
   if e=p.add(t.key,raw);e!=nil{return e}
  }
  return nil
+}
+
+// Customizer (q2-customizer) bind-mounts its own /tmp copies over the same
+// targets. Toolbox refuses foreign mounts, so these, and only these (same
+// inode as Customizer's own source), are detached before an apply.
+var customizerMounts=[][2]string{{"/tmp/q2-custom-font.ttf",fontTarget},{"/tmp/q2-custom-playing_page.bin",pageTarget},{"/tmp/q2-custom-np_bg.png",bgTarget}}
+func detachCustomizer(ops overlayOps)error{
+ var failures []error
+ for _,m:=range customizerMounts{
+  if on,e:=ops.owned(m[0],m[1]);e==nil&&on{if e=ops.unmount(m[1]);e!=nil{failures=append(failures,fmt.Errorf("detach Customizer %s: %w",filepath.Base(m[1]),e))}}
+ }
+ return errors.Join(failures...)
 }

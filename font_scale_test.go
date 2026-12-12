@@ -17,15 +17,19 @@ func TestLargeFontStreaming(t *testing.T){
  if _,e:=validateFontFile(path,8<<20);e==nil{t.Fatal("size limit ignored")}
  dst:=filepath.Join(t.TempDir(),"copy.ttf");if e:=copyFileAtomic(path,dst,fontAssetLimit);e!=nil{t.Fatal(e)}
  if ok,e:=filesEqual(path,dst,fontAssetLimit);e!=nil||!ok{t.Fatal(ok,e)}
- if _,e:=makeFontFilePreview(customFont,path,"large",true,color.RGBA{10,10,10,255},color.RGBA{240,240,240,255});e!=nil{t.Fatal(e)}
+ if _,e:=makeFontFilePreview(customFont,path,"large",fitCap,stockCapRatio,color.RGBA{10,10,10,255},color.RGBA{240,240,240,255});e!=nil{t.Fatal(e)}
 }
 func TestFontMetricScalingAndChecksum(t *testing.T){
  for _,o:=range fontScaleOptions{
   got,e:=scaleFontBytes(customFont,bytes.Clone(goregular.TTF),o.id);if e!=nil{t.Fatal(o.id,e)}
   if sumFontBytes(got)!=0xB1B0AFBA{t.Fatal("bad checksum",o.id)}
-  _,m,e:=validatedFontReader(customFont,bytes.NewReader(got),int64(len(got)));if e!=nil{t.Fatal(e)}
-  a,d,e:=computeScaledMetrics(m.units,m.asc,m.desc,o.id);if e!=nil{t.Fatal(e)}
+  _,m,e:=checkFontBytes(customFont,got);if e!=nil{t.Fatal(e)}
+  _,orig,_:=checkFontBytes(customFont,goregular.TTF)
+  a,d,e:=fitLine(orig,o.id,fitCap,stockCapRatio);if e!=nil{t.Fatal(e)}
   if m.asc-m.desc!=int(a)-int(d){t.Fatal("span",o.id,m)}
+  // Default puts the capitals at stock's share of the line; the sizes scale from it.
+  want:=stockCapRatio*float64(o.pct)/100;got2:=float64(m.cap)/float64(m.asc-m.desc)
+  if got2<want*0.99||got2>want*1.01{t.Fatal("cap share",o.id,got2,want)}
  }
 }
 func TestScaledCJKRestoresOwnedOriginal(t *testing.T){
@@ -48,7 +52,7 @@ func TestStockFontScalingAndRestore(t *testing.T){
  p,e:=buildOverlayPlan(root,tmp,m);if e!=nil{t.Fatal(e)};if e=executeOverlay(tmp,p,m);e!=nil{t.Fatal(e)}
  if e=saveFontScale(root,"small");e!=nil{t.Fatal(e)}
  p,e=buildOverlayPlan(root,tmp,m);if e!=nil{t.Fatal(e)};if e=executeOverlay(tmp,p,m);e!=nil{t.Fatal(e)}
- expected,e:=scaleFontBytes(customFont,bytes.Clone(goregular.TTF),"small");if e!=nil{t.Fatal(e)}
+ expected,e:=stockFontBytes(bytes.Clone(goregular.TTF),"small");if e!=nil{t.Fatal(e)}
  b,e:=os.ReadFile(filepath.Join(tmp,"font.ttf"));if e!=nil||!bytes.Equal(b,expected){t.Fatal("wrong baseline",e)}
  if e=saveFontScale(root,"");e!=nil{t.Fatal(e)}
  p,e=buildOverlayPlan(root,tmp,m);if e!=nil{t.Fatal(e)};if e=executeOverlay(tmp,p,m);e!=nil||len(m.mounted)!=0{t.Fatal("stock not restored",e)}

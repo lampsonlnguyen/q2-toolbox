@@ -24,7 +24,8 @@ var appliedKinds=[]customKind{customFont,customCJK,customBG,customCover,customLo
 func pendingKinds(root string,s customizationStatus)(ks []customKind){
  base:=appliedAs(s)
  for _,k:=range appliedKinds{if n,e:=selected(root,k);e==nil&&customApplicable(k)&&n!=base[k]{ks=append(ks,k)}}
- if id,e:=selectedFontScale(root);e==nil&&id!=base[fontSizeKey]{ks=append(ks,fontSizeKey)};return ks
+ if id,e:=selectedFontScale(root);e==nil&&id!=base[fontSizeKey]{ks=append(ks,fontSizeKey)}
+ if v,e:=themeFontsSetting(root);e==nil&&v!=base[themeFontsKey]{ks=append(ks,themeFontsKey)};return ks
 }
 // appliedAs is what the last apply left: all it was asked for when it ended applied (LastApplied
 // skips a Stock CJK font or boot logo), else what it got to.
@@ -52,9 +53,10 @@ func applyCustomizations(root string)error{
  lock,e:=lockCustomEngine(customTmp);if e!=nil{return fail(e)};defer lock.Close()
  ops:=linuxOverlay{}
  if e:=recoverOverlay(customTmp,ops);e!=nil{return fail(e)}
+ if e:=detachCustomizer(ops);e!=nil{return fail(e)}
  for _,k:=range appliedKinds{n,e:=selected(root,k);if e!=nil{return fail(e)};s.Desired[k]=n}
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
- s.Desired[customKind("font-size")]=p.desired[customKind("font-size")]
+ s.Desired[fontSizeKey]=p.desired[fontSizeKey];s.Desired[themeFontsKey]=p.desired[themeFontsKey]
  cjk,e:=prepareCJK(root,"/mnt/data");if e!=nil{return fail(e)}
  pictures,e:=prepareNativePicturesScoped(root,"/mnt/data",false);if e!=nil{return fail(e)}
  s.Phase="prepared";s.Error=""

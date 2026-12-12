@@ -38,6 +38,7 @@ var toolboxMenus=map[menuID][]menuEntry{
   {id:"system-font",label:"System Font",kind:customFont},
   {id:"cjk-font",label:"CJK Font",kind:customCJK},
   {id:"font-size",label:"Font Size",action:"font-size"},
+  {id:"theme-fonts",label:"Theme Fonts",action:"theme-fonts"},
  },
  menuPlaying: {
   {id:"background",label:"Background",kind:customBG},
@@ -93,6 +94,7 @@ func(s *store) drawHome(im *image.RGBA){
 // entryState is a picker row's value, whether it is off stock, and whether an apply would change it.
 func(s *store) entryState(r menuEntry,st customizationStatus)(v string,set,pending,ok bool){
  if r.action=="font-size"{id,e:=selectedFontScale(s.root);if e!=nil{return};return fontScaleLabel(id),id!="",id!=appliedAs(st)[fontSizeKey],true}
+ if r.action=="theme-fonts"{tv,e:=themeFontsSetting(s.root);if e!=nil{return};return themeFontsLabel(tv),false,tv!=appliedAs(st)[themeFontsKey],true}
  if r.kind==""{return};n,e:=selected(s.root,r.kind);if e!=nil{return}
  return shortName(n),n!="",customApplicable(r.kind)&&n!=appliedAs(st)[r.kind],true
 }
@@ -106,6 +108,7 @@ func(s *store) rowState(r menuEntry,st customizationStatus)(string,bool){
 // pendingLabel is a change's title and value as the review and the apply screen list it.
 func pendingLabel(root string,k customKind)(string,string){
  if k==fontSizeKey{id,_:=selectedFontScale(root);return tr("Font Size"),fontScaleLabel(id)}
+ if k==themeFontsKey{v,_:=themeFontsSetting(root);return tr("Theme Fonts"),themeFontsLabel(v)}
  n,_:=selected(root,k);return tr(customTitle(k)),shortName(n)
 }
 // fitWidth is s's width as text draws it in w, cut short with an ellipsis.
@@ -118,7 +121,7 @@ func reviewChoices(n int)int{
 // drawReview lists what an apply would change, then Keep Pending (first, as the prompt had it) and Apply.
 func(s *store) drawReview(im *image.RGBA,st customizationStatus){
  titleBar(im,tr("Apply Changes"))
- sub:="Applied from Apps > Apply Toolbox Changes";if directApplyAvailable(s.root){sub="Q2 Pod pauses, applies these, starts again"}
+ sub:="Q2 Pod pauses, applies these, starts again";if !directApplyAvailable(s.root){sub="This Q2 Pod needs an update to apply"}
  sans14.text(im,rowX(),barHeight()+6,viewW-rowX()-12,24,alignLeft,sub,ui.quiet)
  ks:=pendingKinds(s.root,st);y:=barHeight()+32
  if len(ks)==0{sans14.text(im,rowX(),y,300,34,alignLeft,"Same as the last apply",ui.quiet)}
@@ -129,16 +132,16 @@ func(s *store) drawReview(im *image.RGBA,st customizationStatus){
   sans14.text(im,viewW-18,y,130,34,alignRight,v,ui.quiet);pendingDot(im,viewW-18-vw-13,y+17);y+=34
  }
  top:=reviewChoices(len(ks));rect(im,0,top-8,viewW,1,ui.rest)
- for i,label:=range []string{"Keep Pending","Apply"}{
+ for i,label:=range reviewRows{
   ry,ink:=top+i*38,ui.ink;if i==s.confirmRow{chosenRow(im,ry,38);ink=ui.pickInk}
   rowFace().text(im,rowX(),ry,300,38,alignLeft,tr(label),ink)
  }
- statusStrip(im,"Your choices stay saved either way",false)
+ statusStrip(im,"Don't Apply keeps your choices for later",false)
 }
 // reviewTouch is prompted's touch for the review page's rows.
 func(s *store) reviewTouch(e event)bool{
  top:=reviewChoices(len(pendingKinds(s.root,readCustomStatus(s.root))));row:=-1;if e.y>=top&&e.y<top+76{row=(e.y-top)/38}
- if e.act=='d'{s.pressed=row;if row>=0{s.confirmRow=row}};if e.act=='u'&&row>=0&&row==s.pressed{s.confirm=false;return row==1};return false
+ if e.act=='d'{s.pressed=row;if row>=0{s.confirmRow=row}};if e.act=='u'&&row>=0&&row==s.pressed{s.confirm=false;return true};return false
 }
 func(s *store) openSection(){
  rows:=s.menuRows();if s.homeIndex<0||s.homeIndex>=len(rows){return}
@@ -149,6 +152,7 @@ func(s *store) openSection(){
  if row.kind!=""{s.openCustom(row.kind);return}
  switch row.action{
  case "font-size":s.openFontScale()
+ case "theme-fonts":s.home=true;s.toggleThemeFonts()
  case "wallpapers":s.changeTab(0);if s.c!=nil{s.refresh()}
  case "lockscreen":s.changeTab(1);s.openGallery(pack{ID:"@lockscreen",Title:"Lock Screen Images"})
  case "boot":s.changeTab(3)
@@ -157,10 +161,20 @@ func(s *store) openSection(){
 }
 func(s *store) handleHome(e event,w *wheelMotion)bool{
  if s.menuExitPrompt {
-  chosen:=false;if e.kind=='t'{chosen=s.reviewTouch(e)}else{chosen=s.prompted(e,w)}
-  if chosen{s.menuExitPrompt=false;s.finishCustom();return false}
-  if !s.confirm{s.menuExitPrompt=false;if e.kind=='k'&&e.act=='u'&&e.code==keyReturn{return false};return true}
-  return false
+  // Two choices: Apply (first) or Don't Apply, which leaves with the choices kept. Back stays.
+  chosen:=false
+  switch{
+  case e.kind=='t':chosen=s.reviewTouch(e)
+  case e.kind=='w':s.confirmRow=min(max(s.confirmRow+w.eventSteps(e),0),1)
+  case e.kind=='k'&&e.act=='u'&&e.code==keyPrev:s.confirmRow=0
+  case e.kind=='k'&&e.act=='u'&&e.code==keyNext:s.confirmRow=1
+  case e.kind=='k'&&e.act=='u'&&e.code==keyCentre:chosen=true
+  case e.kind=='k'&&e.act=='u'&&e.code==keyReturn:s.confirm,s.menuExitPrompt=false,false;return false
+  }
+  if !chosen{return false}
+  s.confirm,s.menuExitPrompt=false,false
+  if s.confirmRow==1{return true}
+  return s.finishCustom()
  }
  if e.kind=='w'{s.menuClamp(s.homeIndex+w.eventSteps(e));s.homeMessage=""}
  if e.kind=='k'&&e.act=='u'{switch e.code{
@@ -192,7 +206,8 @@ func(s *store) loadFontScalePreview(){
  path:=fontTarget;kind:=customFont;id:=fontScaleOptions[s.fontScaleIndex].id
  if n,e:=selected(s.root,customFont);e==nil&&n!=""{if p,err:=customAssetPath(s.root,customFont,n);err==nil{path=p}else{return}}
  if path==fontTarget{if p:=filepath.Join(customTmp,"original-font.ttf");func()bool{st,e:=os.Lstat(p);return e==nil&&st.Mode().IsRegular()}(){path=p}}
- if p,e:=makeFontFilePreview(kind,path,id,id!=""||path!=fontTarget,ui.rest,ui.ink);e==nil{s.customPreview=p.image}
+ mode:=fitRelative;if path!=fontTarget&&!strings.HasSuffix(path,"original-font.ttf"){mode=fitCap}
+ if p,e:=makeFontFilePreview(kind,path,id,mode,stockCapRatio,ui.rest,ui.ink);e==nil{s.customPreview=p.image}
 }
 func(s *store) fontScaleMove(i int){i=min(max(i,0),len(fontScaleOptions)-1);if i!=s.fontScaleIndex{s.fontScaleIndex=i;s.loadFontScalePreview()}}
 func(s *store) chooseFontScale(){
@@ -263,14 +278,22 @@ func(s *store) openCustomWithRescan(k customKind,rescan bool){
 }
 func(s *store) loadCustomPreview(){
  s.customPreview=nil;s.fontCoverage="";if s.custom==customDots&&s.customIndex>=0&&s.customIndex<len(s.customItems){pack,e:=selected(s.root,customIcons);if e!=nil{s.customMessage=e.Error();return};p,e:=selectedDots(s.root,s.customItems[s.customIndex],pack);if e!=nil{s.customMessage=e.Error();return};s.customPreview=dotsPreview(p,ui.rest);if p==nil{s.customMessage="Firmware default colors"};return};if !previewKind(s.custom)||s.customIndex<1||s.customIndex>=len(s.customItems){return}
- if fontKind(s.custom){path,e:=customAssetPath(s.root,s.custom,s.customItems[s.customIndex]);if e!=nil{s.customMessage=e.Error();return};id,e:=selectedFontScale(s.root);if e!=nil{s.customMessage=e.Error();return};configured,e:=fontScaleConfigured(s.root);if e!=nil{s.customMessage=e.Error();return};p,e:=makeFontFilePreview(s.custom,path,id,configured,ui.rest,ui.ink);if e!=nil{s.customMessage=e.Error();return};s.customPreview=p.image;s.fontCoverage=p.coverage;s.customMessage="Centre: select trusted font";return}
+ if fontKind(s.custom){path,e:=customAssetPath(s.root,s.custom,s.customItems[s.customIndex]);if e!=nil{s.customMessage=e.Error();return};id,e:=selectedFontScale(s.root);if e!=nil{s.customMessage=e.Error();return};mode:=fitCap;if s.custom==customCJK{mode,id=fitEm,""};p,e:=makeFontFilePreview(s.custom,path,id,mode,stockCapRatio,ui.rest,ui.ink);if e!=nil{s.customMessage=e.Error();return};s.customPreview=p.image;s.fontCoverage=p.coverage;s.customMessage="Centre: select trusted font";return}
  b,e:=readCustomAsset(s.root,s.custom,s.customItems[s.customIndex]);if e!=nil{s.customMessage=e.Error();return}
  im,e:=backgroundImage(b);if e!=nil{s.customMessage=e.Error();return}
  if s.custom==customCover{s.customPreview=backgroundScale(im,98,98)}else{s.customPreview=backgroundScale(im,128,98)}
 }
 func(s *store) customMove(i int){i=min(max(i,0),len(s.customItems)-1);if i!=s.customIndex{s.customIndex=i;s.customMessage="Centre: select; Back: menu";if !customApplicable(s.custom){s.customMessage="Preview only; activation pending"};s.loadCustomPreview()}}
+var reviewRows=[]string{"Apply","Don't Apply"}
+func(s *store) toggleThemeFonts(){
+ v,e:=themeFontsSetting(s.root);if e!=nil{s.homeMessage=e.Error();return}
+ if e=saveThemeFonts(s.root,v=="off");e!=nil{s.homeMessage=e.Error();return}
+ s.customDirty=true;s.homeMessage="Theme Fonts "+themeFontsLabel(map[bool]string{true:"",false:"off"}[v=="off"])
+ if n,e:=selected(s.root,customFont);e==nil&&n!=""&&v=="off"{if b,e:=readCustomAsset(s.root,customFont,n);e==nil{if why:=themeFontsUsable(b);why!=""{s.homeMessage=why}}}
+ if e:=markCustomPending(s.root);e!=nil{s.homeMessage="Saved; pending marker failed: "+e.Error()}
+}
 func directApplyAvailable(root string)bool{
- b,e:=os.ReadFile(addonCapsPath);if e!=nil||!supportsToolboxApply(b){return false}
+ b,e:=os.ReadFile(addonCapsPath);if e!=nil||!supportsHandover(b){return false}
  dir:=filepath.Join(root,applyHelperDir)
  manifest,e:=os.ReadFile(filepath.Join(dir,"q2app"));if e!=nil||string(manifest)!=hiddenApplyHelperQ2app{return false}
  st,e:=os.Lstat(filepath.Join(dir,"q2-toolbox-apply"));return e==nil&&st.Mode().IsRegular()
@@ -295,8 +318,12 @@ func(s *store) handleCustom(e event,w *wheelMotion)bool{
  if e.kind=='k'&&e.act=='u'{switch e.code{case keyReturn:s.backHome();case keyCentre:s.chooseCustom();case keyPrev:s.customMove(s.customIndex-1);case keyNext:s.customMove(s.customIndex+1);case keyPlay:s.openCustomWithRescan(s.custom,true)}}
  if e.kind=='t'&&e.act=='u'&&e.y>=barHeight()+12&&e.y<barHeight()+222&&(!previewKind(s.custom)||e.x<220){i:=s.customIndex/5*5+(e.y-barHeight()-12)/42;if i<len(s.customItems){if i==s.customIndex{s.chooseCustom()}else{s.customMove(i)}}};return false
 }
-func(s *store) finishCustom(){
- if !s.customDirty{return}
- if directApplyAvailable(s.root){s.applyRequested=true;return}
- s.homeMessage=applyHelperMessage
+// finishCustom applies from Toolbox: true when Toolbox should leave for the helper.
+func(s *store) finishCustom()bool{
+ if !s.customDirty{return true}
+ if directApplyAvailable(s.root){
+  if e:=requestHandover();e!=nil{s.homeMessage="Couldn't start apply: "+e.Error();return false}
+  s.applyRequested=true;return true
+ }
+ s.homeMessage=applyUpdateMessage;return false
 }

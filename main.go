@@ -184,7 +184,7 @@ func runToolbox() (exitCode int){
    if e.kind=='k'||e.kind=='t'{w.reset()}
    if e.kind=='w'{w.lastSteps=0}
    if s.handle(e,&w){return 0}
-   if s.applyRequested {if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return 82}
+   if s.applyRequested {if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return 0}
    if e.kind!='w'||w.lastSteps!=0{dirty=true}
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}

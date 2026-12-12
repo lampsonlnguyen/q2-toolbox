@@ -10,27 +10,32 @@ import (
 
 // The App Store unpacks only .toolbox/, but the firmware finds takeover apps
 // only as folders in the card root. So Toolbox writes its apply helper,
-// .toolbox-apply/, itself at every start. Capable firmware invokes the hidden
-// helper when Toolbox exits with status 82; old firmware uses a visible row.
-// Power > Boot to can run either form at every power-on as well.
+// .toolbox-apply/, itself at every start. It is always hidden (no row in
+// Library > Apps); Power > Boot to still lists it. Apply in Toolbox writes the
+// helper's id to /tmp/q2-toolbox.handover and leaves: firmware with the
+// handover capability then runs the helper as a takeover, which applies as
+// root and starts Q2 Pod again.
 const applyHelperDir = ".toolbox-apply"
-// The visible manifest is the compatibility fallback for older firmware.
-const applyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\n"
-const hiddenApplyHelperQ2app = applyHelperQ2app + "hidden=1\n"
-const addonCapsPath = "/tmp/q2-addon.caps"
+const applyHelperID = "toolbox-apply"
+const hiddenApplyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\nhidden=1\n"
+var addonCapsPath = "/tmp/q2-addon.caps"
 
-func supportsToolboxApply(caps []byte) bool {
+// handoverPath is the game's own request file (q2-pod addon.c game_handover).
+var handoverPath = "/tmp/q2-toolbox.handover"
+
+func supportsHandover(caps []byte) bool {
 	for _, word := range strings.Fields(string(caps)) {
-		if word == "toolboxapply" { return true }
+		if word == "handover" { return true }
 	}
 	return false
 }
 
-func applyHelperManifest(caps []byte) string {
-	if supportsToolboxApply(caps) { return hiddenApplyHelperQ2app }
-	return applyHelperQ2app
-}
-const applyHelperMessage = "Library > Apps > Apply Toolbox Changes"
+func applyHelperManifest(caps []byte) string { return hiddenApplyHelperQ2app }
+
+const applyUpdateMessage = "Update Q2 Pod to apply. Choices kept."
+
+// requestHandover asks the firmware to run the helper once Toolbox ends.
+func requestHandover() error { return atomicFile(handoverPath, []byte(applyHelperID+"\n")) }
 
 // applyHelperScript is the launcher. Store removal deletes only .toolbox/, so a
 // launcher without the binary removes its own folder; Boot to then falls back

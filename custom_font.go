@@ -5,7 +5,6 @@ import (
  "encoding/binary"
  "io"
  "os"
- "sort"
  "errors"
  "fmt"
  "image"
@@ -27,10 +26,17 @@ func openFontSource(path string,limit int64)(*os.File,int64,error){
  f,e:=os.Open(path);if e!=nil{return nil,0,e};actual,e:=f.Stat();if e!=nil||!os.SameFile(st,actual)||actual.Size()!=st.Size(){f.Close();return nil,0,errors.New("Font source changed")}
  return f,st.Size(),nil
 }
-func validatedFont(k customKind,b []byte)(*sfnt.Font,error){
- f,_,e:=validatedFontReader(k,bytes.NewReader(b),int64(len(b)));return f,e
+// checkFontBytes checks b as checkFontReader does; the parsed face is nil when only
+// the Go parser (previews) can't read it.
+func checkFontBytes(k customKind,b []byte)(*sfnt.Font,fontMetrics,error){
+ f,m,e:=validatedFontReader(k,bytes.NewReader(b),int64(len(b)));if e==nil&&m.cap==0{m.cap=capHeight(b)};return f,m,e
 }
-type fontMetrics struct{units,asc,desc int}
+func validatedFont(k customKind,b []byte)(*sfnt.Font,error){
+ f,_,e:=checkFontBytes(k,b);return f,e
+}
+// validatedFontReader checks what the firmware's stb_truetype reads (q2-pod
+// sfnt_whole) and more. The Go parser is only for previews: a font it can't
+// read (some GPOS tables) is still a valid font, returned with a nil face.
 func validatedFontReader(k customKind,r io.ReaderAt,size int64)(*sfnt.Font,fontMetrics,error){
  var metrics fontMetrics
  bad:=func(s string)(*sfnt.Font,fontMetrics,error){return nil,metrics,errors.New(s)}
@@ -45,22 +51,21 @@ func validatedFontReader(k customKind,r io.ReaderAt,size int64)(*sfnt.Font,fontM
  if n<1||n>limit||int64(12+16*n)>size{return bad("Invalid font directory")}
  dir,e:=read(12,int64(16*n));if e!=nil{return bad("Truncated font directory")}
  type table struct{off,size int64}
- tabs:=map[string]table{};ranges:=[]table{}
+ tabs:=map[string]table{}
  for i:=0;i<n;i++{
   d:=dir[16*i:];tag:=string(d[:4]);off,sz:=int64(binary.BigEndian.Uint32(d[8:])),int64(binary.BigEndian.Uint32(d[12:]))
   if off<int64(12+16*n)||off>size||sz>size-off{return bad("Invalid font table bounds")}
   if _,ok:=tabs[tag];ok{return bad("Duplicate font table")}
-  tabs[tag]=table{off,sz};if sz>0{ranges=append(ranges,table{off,sz})}
+  tabs[tag]=table{off,sz}
  }
- sort.Slice(ranges,func(i,j int)bool{return ranges[i].off<ranges[j].off})
- for i:=1;i<len(ranges);i++{if ranges[i].off<ranges[i-1].off+ranges[i-1].size{return bad("Overlapping font tables")}}
  for tag,min:=range map[string]int64{"head":54,"hhea":36,"maxp":6,"cmap":4,"hmtx":4,"loca":2,"glyf":1}{if tabs[tag].size<min{return bad("Missing or truncated "+tag)}}
  if _,ok:=tabs["CFF "];ok{return bad("CFF fonts unsupported")};if _,ok:=tabs["CFF2"];ok{return bad("CFF fonts unsupported")}
  head,e:=read(tabs["head"].off,54);if e!=nil{return bad("Invalid head table")}
  hhea,e:=read(tabs["hhea"].off,36);if e!=nil{return bad("Invalid hhea table")}
  maxp,e:=read(tabs["maxp"].off,6);if e!=nil{return bad("Invalid maxp table")}
- metrics=fontMetrics{int(binary.BigEndian.Uint16(head[18:])),int(int16(binary.BigEndian.Uint16(hhea[4:]))),int(int16(binary.BigEndian.Uint16(hhea[6:])))}
- if metrics.asc-metrics.desc<256||metrics.units<16||metrics.units>16384{return bad("Invalid font metrics")}
+ metrics=fontMetrics{units:int(binary.BigEndian.Uint16(head[18:])),asc:int(int16(binary.BigEndian.Uint16(hhea[4:]))),desc:int(int16(binary.BigEndian.Uint16(hhea[6:])))}
+ if metrics.asc-metrics.desc<firmwareMinLine||metrics.units<16||metrics.units>16384{return bad("Invalid font metrics")}
+ if t,ok:=tabs["OS/2"];ok&&t.size>=90{if os2,e:=read(t.off,90);e==nil&&binary.BigEndian.Uint16(os2)>=2{if c:=int(int16(binary.BigEndian.Uint16(os2[88:])));c>0{metrics.cap=c}}}
  glyphs,m:=int(binary.BigEndian.Uint16(maxp[4:])),int(binary.BigEndian.Uint16(hhea[34:]))
  if glyphs<1||m<1||m>glyphs||tabs["hmtx"].size<int64(m*4+(glyphs-m)*2){return bad("Invalid glyph metrics")}
  cmap,e:=read(tabs["cmap"].off,4);if e!=nil{return bad("Invalid cmap")}
@@ -72,7 +77,8 @@ func validatedFontReader(k customKind,r io.ReaderAt,size int64)(*sfnt.Font,fontM
  loca,e:=read(tabs["loca"].off,int64((glyphs+1)*step));if e!=nil{return bad("Invalid glyph offsets")}
  var prev uint64
  for i:=0;i<=glyphs;i++{var off uint64;if step==2{off=uint64(binary.BigEndian.Uint16(loca[i*step:]))*2}else{off=uint64(binary.BigEndian.Uint32(loca[i*step:]))};if off<prev||off>uint64(tabs["glyf"].size){return bad("Invalid glyph offsets")};prev=off}
- f,e:=sfnt.ParseReaderAt(r);if e!=nil{return nil,metrics,fmt.Errorf("TrueType parser: %w",e)}
+ f,e:=sfnt.ParseReaderAt(r);if e!=nil{f=nil}
+ if metrics.cap==0&&f!=nil{var buf sfnt.Buffer;if g,e:=f.GlyphIndex(&buf,'H');e==nil&&g!=0{if bb,_,e:=f.GlyphBounds(&buf,g,fixed.I(metrics.units),font.HintingNone);e==nil&&bb.Min.Y<0{metrics.cap=-bb.Min.Y.Round()}}}
  return f,metrics,nil
 }
 func validateFontPath(k customKind,path string)error{
@@ -82,19 +88,23 @@ func fontData(b []byte)error{_,e:=validatedFont(customFont,b);return e}
 func validateFontBytes(k customKind,b []byte)error{_,e:=validatedFont(k,b);return e}
 type fontPreviewResult struct{ image *image.RGBA; coverage string }
 func makeFontPreview(k customKind,b []byte,bg,ink color.RGBA)(out fontPreviewResult,err error){
- f,m,e:=validatedFontReader(k,bytes.NewReader(b),int64(len(b)));if e!=nil{return out,e}
- return renderValidatedFont(k,f,m,"",false,bg,ink)
+ f,m,e:=checkFontBytes(k,b);if e!=nil{return out,e}
+ return renderValidatedFont(k,f,m,"",fitEm,0,bg,ink)
 }
-func makeFontFilePreview(k customKind,path,id string,scaled bool,bg,ink color.RGBA)(out fontPreviewResult,err error){
+// errNoPreview: a valid font the preview renderer can't read. It still applies.
+var errNoPreview=errors.New("No preview for this font; Centre still selects it")
+// makeFontFilePreview draws path as the firmware will once sized: mode and ref as fitLine.
+func makeFontFilePreview(k customKind,path,id string,mode fitMode,ref float64,bg,ink color.RGBA)(out fontPreviewResult,err error){
  defer func(){if recover()!=nil{out=fontPreviewResult{};err=errors.New("Could not render font preview")}}()
  f,n,e:=openFontSource(path,int64(customAssetLimit(k)));if e!=nil{return out,e};defer f.Close()
  parsed,m,e:=validatedFontReader(k,f,n);if e!=nil{return out,e}
- return renderValidatedFont(k,parsed,m,id,scaled,bg,ink)
+ return renderValidatedFont(k,parsed,m,id,mode,ref,bg,ink)
 }
-func renderValidatedFont(k customKind,f *sfnt.Font,m fontMetrics,id string,scaled bool,bg,ink color.RGBA)(out fontPreviewResult,err error){
+func renderValidatedFont(k customKind,f *sfnt.Font,m fontMetrics,id string,mode fitMode,ref float64,bg,ink color.RGBA)(out fontPreviewResult,err error){
  defer func(){if recover()!=nil{out=fontPreviewResult{};err=errors.New("Could not render font preview")}}()
- if scaled{a,d,e:=computeScaledMetrics(m.units,m.asc,m.desc,id);if e!=nil{return out,e};m.asc,m.desc=int(a),int(d)}
- span:=m.asc-m.desc;if span<256{return out,errors.New("Invalid preview metrics")}
+ if f==nil{return out,errNoPreview}
+ if a,d,e:=fitLine(m,id,mode,ref);e!=nil{return out,e}else{m.asc,m.desc=int(a),int(d)}
+ span:=m.asc-m.desc;if span<firmwareMinLine{return out,errors.New("Invalid preview metrics")}
  // Match the firmware's pixel-height scale using the staged hhea metrics.
  pointSize:=19*float64(m.units)/float64(span);if pointSize>32{pointSize=32}
  face,e:=opentype.NewFace(f,&opentype.FaceOptions{Size:pointSize,DPI:72,Hinting:font.HintingNone});if e!=nil{return out,e};defer face.Close()
