@@ -4,6 +4,22 @@ A Go card app for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBon
 
 **Published beta:** [v0.5.0-beta.1](https://github.com/lampsonlnguyen/q2-toolbox/releases/tag/v0.5.0-beta.1). The simplified scope below describes the development branch after that release. Physical-device acceptance is pending.
 
+<!-- q2-readme-screenshots:start -->
+## Screenshots
+
+Actual app renderer output captured in the desktop host test environment.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Home" width="240">
+  <img src="docs/screenshots/fonts.png" alt="Fonts" width="240">
+  <img src="docs/screenshots/now-playing.png" alt="Now Playing" width="240">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/startup.png" alt="Startup" width="240">
+</p>
+<!-- q2-readme-screenshots:end -->
+
 ## Main menu
 
 ```text
