@@ -44,7 +44,7 @@ Go only, CGO_ENABLED=0. One visible Toolbox app. No firmware changes without exp
 - [x] Firmware-equivalent font checks; preview parser failures no longer reject a font.
 - [x] Detach Customizer's own leftover mounts before an apply.
 - [x] Apply from inside Toolbox via firmware `handover`; exit review is Apply / Don't Apply; helper always hidden.
-- [ ] Firmware `handover` merged upstream (lampsonlnguyen/q2-pod branch game-handover).
+- [ ] Firmware `handover` merged upstream ([DiamondBond/q2-pod#750](https://github.com/DiamondBond/q2-pod/pull/750)).
 - [ ] Verify sizing, Theme Fonts and hand-over on a Q2.
 
 ## Retired work

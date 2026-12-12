@@ -20,7 +20,8 @@ const applyHelperID = "toolbox-apply"
 const hiddenApplyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\nhidden=1\n"
 var addonCapsPath = "/tmp/q2-addon.caps"
 
-// handoverPath is the game's own request file (q2-pod addon.c game_handover).
+// handoverPath is the game's own request file (q2-pod addon.c game_handover,
+// https://github.com/DiamondBond/q2-pod/pull/750).
 var handoverPath = "/tmp/q2-toolbox.handover"
 
 func supportsHandover(caps []byte) bool {
