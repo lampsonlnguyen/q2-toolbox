@@ -8,34 +8,39 @@ import (
 	"strings"
 )
 
-// The App Store unpacks only .toolbox/, but the firmware finds takeover apps
-// only as folders in the card root. So Toolbox writes its apply helper,
-// .toolbox-apply/, itself at every start. It is always hidden (no row in
-// Library > Apps); Power > Boot to still lists it. Apply in Toolbox writes the
-// helper's id to /tmp/q2-toolbox.handover and leaves: firmware with the
-// handover capability then runs the helper as a takeover, which applies as
-// root and starts Q2 Pod again.
+// Toolbox is a takeover app (card/q2app): opening it stops Q2 Pod, it runs as
+// root, and Apply works in place before Q2 Pod starts again. Up to v0.8.0-beta.1
+// it was a game, with a separate takeover helper, .toolbox-apply/, to apply.
+// That helper is retired at start, unless Power > Boot to still names it: then
+// it is kept, hidden, so power-on reapplying goes on as the user set it.
 const applyHelperDir = ".toolbox-apply"
 const applyHelperID = "toolbox-apply"
 const hiddenApplyHelperQ2app = "name=Apply Toolbox Changes\nrow=library\ntakeover=1\nhidden=1\n"
-var addonCapsPath = "/tmp/q2-addon.caps"
 
-// handoverPath is the game's own request file (q2-pod addon.c game_handover).
-var handoverPath = "/tmp/q2-toolbox.handover"
-
-func supportsHandover(caps []byte) bool {
-	for _, word := range strings.Fields(string(caps)) {
-		if word == "handover" { return true }
-	}
-	return false
-}
+// inTakeover: running on a Q2 as its takeover, root with Q2 Pod stopped.
+var inTakeover bool
 
 func applyHelperManifest(caps []byte) string { return hiddenApplyHelperQ2app }
 
-const applyUpdateMessage = "Update Q2 Pod to apply. Choices kept."
-
-// requestHandover asks the firmware to run the helper once Toolbox ends.
-func requestHandover() error { return atomicFile(handoverPath, []byte(applyHelperID+"\n")) }
+// retireApplyHelper removes the old helper, or keeps it hidden while Boot to names it.
+func retireApplyHelper(root, bootTarget string) error {
+	dir := filepath.Join(root, applyHelperDir)
+	st, e := os.Lstat(dir)
+	if os.IsNotExist(e) {
+		return nil
+	}
+	if e != nil || !st.IsDir() {
+		return errors.New("unsafe helper folder")
+	}
+	if b, e := os.ReadFile(bootTarget); e == nil && strings.TrimSpace(string(b)) == applyHelperID {
+		return ensureApplyHelperWithCaps(root, nil)
+	}
+	q, e := os.ReadFile(filepath.Join(dir, "q2app"))
+	if e != nil || !strings.HasPrefix(string(q), "name=Apply Toolbox Changes\n") && !strings.HasPrefix(string(q), "name=Toolbox Apply\n") {
+		return errors.New("helper folder is not Toolbox's; left alone")
+	}
+	return os.RemoveAll(dir)
+}
 
 // applyHelperScript is the launcher. Store removal deletes only .toolbox/, so a
 // launcher without the binary removes its own folder; Boot to then falls back
@@ -52,13 +57,8 @@ func applyHelperScript(root string) (string, error) {
 		"exec \"$bin\" --apply-customizations\n", nil
 }
 
-// ensureApplyHelper writes the helper's launcher, then its q2app (which makes
-// the firmware list it), rewriting only what differs.
-func ensureApplyHelper(root string) error {
-	caps, _ := os.ReadFile(addonCapsPath)
-	return ensureApplyHelperWithCaps(root, caps)
-}
-
+// ensureApplyHelperWithCaps writes the helper's launcher, then its hidden q2app,
+// rewriting only what differs.
 func ensureApplyHelperWithCaps(root string, caps []byte) error {
 	script, e := applyHelperScript(root)
 	if e != nil {
@@ -98,3 +98,6 @@ func helperFile(path string, want []byte, mode os.FileMode) error {
 	}
 	return nil
 }
+
+// applyUnavailableMessage: Apply off a Q2 (a desktop host), where nothing can be mounted.
+const applyUnavailableMessage = "Apply works only on a Q2. Choices kept."

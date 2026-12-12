@@ -10,31 +10,42 @@ import (
 )
 
 func TestApplyHelperQ2app(t *testing.T) {
-	// Never a row in Library > Apps: hidden=1, still a takeover app Boot to lists.
 	q := hiddenApplyHelperQ2app
 	if !strings.Contains(q, "takeover=1\n") || !strings.Contains(q, "hidden=1\n") || !strings.HasPrefix(q, "name=Apply Toolbox Changes\n") {
 		t.Fatal(q)
 	}
-	if w := sans14.width(applyUpdateMessage); w > 340 {
+	if w := sans14.width(applyUnavailableMessage); w > 340 {
 		t.Fatalf("home message is %d px, over 340", w)
 	}
 }
 
-func TestApplyHelperHiddenOnEveryFirmware(t *testing.T) {
-	root := t.TempDir()
-	manifest := filepath.Join(root, applyHelperDir, "q2app")
-	for _, caps := range []string{"takeover handover\n", "takeover toolboxapply\n", ""} {
-		if err := ensureApplyHelperWithCaps(root, []byte(caps)); err != nil { t.Fatal(err) }
-		b, err := os.ReadFile(manifest)
-		if err != nil || string(b) != hiddenApplyHelperQ2app { t.Fatalf("caps %q: %q %v", caps, b, err) }
+func TestToolboxIsATakeoverApp(t *testing.T) {
+	b, e := os.ReadFile("card/q2app")
+	if e != nil || !strings.Contains(string(b), "takeover=1\n") || strings.Contains(string(b), "game=") || strings.Contains(string(b), "hidden=") {
+		t.Fatalf("%q %v", b, e)
 	}
-	if !supportsHandover([]byte("a handover b")) || supportsHandover([]byte("handover2 toolboxapply")) { t.Fatal("caps word") }
 }
 
-func TestApplyRequestsHandoverOnlyWhereSupported(t *testing.T) {
-	handoverPath = filepath.Join(t.TempDir(), "q2-toolbox.handover")
-	if e := requestHandover(); e != nil { t.Fatal(e) }
-	if b, _ := os.ReadFile(handoverPath); string(b) != "toolbox-apply\n" { t.Fatalf("%q", b) }
+func TestRetireApplyHelper(t *testing.T) {
+	root, data := t.TempDir(), t.TempDir()
+	target := filepath.Join(data, "boot-target")
+	if e := retireApplyHelper(root, target); e != nil { t.Fatal("no helper", e) }
+	// Boot to names it: kept, hidden.
+	if e := os.WriteFile(filepath.Join(root, ".x"), nil, 0600); e != nil { t.Fatal(e) }
+	if e := ensureApplyHelperWithCaps(root, nil); e != nil { t.Fatal(e) }
+	if e := os.WriteFile(target, []byte("toolbox-apply\n"), 0600); e != nil { t.Fatal(e) }
+	if e := retireApplyHelper(root, target); e != nil { t.Fatal(e) }
+	if b, _ := os.ReadFile(filepath.Join(root, applyHelperDir, "q2app")); string(b) != hiddenApplyHelperQ2app { t.Fatal("kept helper", string(b)) }
+	// Boot to elsewhere: removed.
+	if e := os.WriteFile(target, []byte("q2pod"), 0600); e != nil { t.Fatal(e) }
+	if e := retireApplyHelper(root, target); e != nil { t.Fatal(e) }
+	if _, e := os.Stat(filepath.Join(root, applyHelperDir)); !os.IsNotExist(e) { t.Fatal("helper left", e) }
+	// Not Toolbox's: left alone.
+	dir := filepath.Join(root, applyHelperDir)
+	if e := os.MkdirAll(dir, 0755); e != nil { t.Fatal(e) }
+	if e := os.WriteFile(filepath.Join(dir, "q2app"), []byte("name=Other\n"), 0600); e != nil { t.Fatal(e) }
+	if retireApplyHelper(root, target) == nil { t.Fatal("removed a foreign folder") }
+	if _, e := os.Stat(dir); e != nil { t.Fatal(e) }
 }
 
 func TestEnsureApplyHelper(t *testing.T) {

@@ -43,8 +43,13 @@ Go only, CGO_ENABLED=0. One visible Toolbox app. No firmware changes without exp
 - [x] Theme Fonts: system font over bold.ttf and classic-light.ttf, each sized to its face.
 - [x] Firmware-equivalent font checks; preview parser failures no longer reject a font.
 - [x] Detach Customizer's own leftover mounts before an apply.
-- [x] Apply from inside Toolbox via firmware `handover`; exit review is Apply / Don't Apply; helper always hidden.
-- [ ] Firmware `handover` merged upstream (lampsonlnguyen/q2-pod branch game-handover).
+- [x] Exit review is Apply / Don't Apply.
+
+## v0.8.0-beta.2
+
+- [x] Toolbox is a takeover app (like Customizer): applies in place as root, no helper row, no firmware change. Reads md-gpio-keys and hyn_sliderbar itself; restarts Wi-Fi for its catalogs; Return held 2 s leaves.
+- [x] Old .toolbox-apply helper retired unless Boot to names it; Boot to → Toolbox reapplies at power-on.
+- [ ] Verify keys, wheel, Wi-Fi restart and apply on a Q2 (1.9.9).
 - [ ] Verify sizing, Theme Fonts and hand-over on a Q2.
 
 ## Retired work

@@ -159,15 +159,24 @@ func (s *store) handle(e event,w *wheelMotion)bool{
 func main(){os.Exit(runToolbox())}
 func runToolbox() (exitCode int){
  if len(os.Args)==2&&os.Args[1]=="--apply-customizations"{return applyWithScreen("/mnt/mmc")}
- // A failed handoff must not carry a GIF into a later Save & Return.
- if os.Getenv("Q2_CARD")==""{_ = os.Remove(bootRequest)}
+ hosted:=os.Getenv("Q2_CARD")!=""
+ root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
+ // Power > Boot to: Toolbox runs before Q2 Pod has ever started (no /tmp/q2-bt):
+ // reapply the saved choices and go on to Q2 Pod, as Customizer does.
+ if !hosted{if _,e:=os.Stat("/tmp/q2-bt");os.IsNotExist(e){return applyWithScreen(root)}}
+ // A failed apply must not carry a GIF into a later one.
+ if !hosted{_ = os.Remove(bootRequest)}
+ inTakeover=!hosted&&os.Geteuid()==0
  ui=readLook(configFile,cardFile,os.Getenv("Q2_POPUP"),time.Now())
  initLanguage(configFile)
- root:=os.Getenv("Q2_CARD");if root==""{root="/mnt/mmc"}
  dir,cache,e:=storeDirs(root);if e!=nil{log.Fatal(e)}
- if e:=ensureApplyHelper(root);e!=nil{log.Print("apply helper: ",e)}
+ if e:=retireApplyHelper(root,"/mnt/data/boot-target");e!=nil{log.Print("apply helper: ",e)}
  scr,e:=openFramebuffer("/dev/fb0");if e!=nil{log.Fatal(e)};defer scr.close()
- in,e:=listenInput("/tmp/q2-toolbox.input.sock");if e!=nil{log.Fatal(e)};defer in.close()
+ var in *input
+ if !hosted{in,e=openEvdevInput();if e!=nil{log.Print(e)}}
+ if in==nil{in,e=listenInput("/tmp/q2-toolbox.input.sock");if e!=nil{log.Fatal(e)}}
+ defer in.close()
+ wifi:=&takeoverWifi{started:make(chan struct{})};if inTakeover{wifi=startTakeoverWifi(configFile)};defer wifi.stop()
  s:=&store{home:true,customDirty:customPending(root),root:root,dir:dir,cache:cache,c:client(),packs:cached(cache),local:localPacks(dir),results:make(chan result,1),previews:map[string][]byte{},failed:map[string]bool{}}
  sig:=make(chan os.Signal,1);signal.Notify(sig,syscall.SIGTERM,syscall.SIGINT);defer signal.Stop(sig)
  w:=wheelMotion{units:wheelUnits(configFile)}
@@ -175,6 +184,7 @@ func runToolbox() (exitCode int){
  timer:=time.NewTicker(150*time.Millisecond);defer timer.Stop()
  bootTimer:=time.NewTicker(25*time.Millisecond);defer bootTimer.Stop()
  s.favorites=loadFavorites(s.dir);dirty:=true
+ var retDown time.Time
  for {
   if dirty{s.draw(im);if e:=scr.present(im);e!=nil{log.Print(e);return 0};dirty=false}
   select{
@@ -182,9 +192,15 @@ func runToolbox() (exitCode int){
   case e:=<-in.errs:log.Print(e);if s.cancel!=nil{s.cancel()};return 0
   case e:=<-in.events:
    if e.kind=='k'||e.kind=='t'{w.reset()}
+   // Return held 2 s leaves Toolbox from anywhere, applying nothing: Q2 Pod comes back.
+   if e.kind=='k'&&e.code==keyReturn{if e.act=='d'{retDown=e.at}else{retDown=time.Time{}}}
    if e.kind=='w'{w.lastSteps=0}
    if s.handle(e,&w){return 0}
-   if s.applyRequested {if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}};return 0}
+   if s.applyRequested {
+    if s.cancel!=nil{s.cancel();select{case <-s.results:case <-time.After(750*time.Millisecond):}}
+    // Q2 Pod is stopped and Toolbox is root: apply here, then leave for Q2 Pod.
+    in.close();wifi.stop();scr.close();return applyWithScreen(root)
+   }
    if e.kind!='w'||w.lastSteps!=0{dirty=true}
   case r:=<-s.results:
    s.busy="";if s.cancel!=nil{s.cancel();s.cancel=nil}
@@ -203,7 +219,7 @@ func runToolbox() (exitCode int){
    case "DOWNLOADING":s.local=localPacks(s.dir);if r.err!=nil{if errors.Is(r.err,context.Canceled){s.message="Cancelled"}else{s.message="Download failed";log.Print(r.err)}}else{s.message="Pack installed";s.local=localPacks(s.dir);s.clamp();if s.gallery!=nil{s.images=localImages(s.dir,*s.gallery);s.clampImage();s.previews=map[string][]byte{};s.cacheOrder=nil;s.failed=map[string]bool{}}}
    };if !s.home&&s.custom==""&&s.tab==3&&s.bootPending{s.bootPending=false;s.getBoot()};if !s.home&&s.custom==""&&s.tab==3&&r.kind!="BOOTCAT"&&r.kind!="BOOTGET"&&len(s.bootEntries)==0&&s.bootMessage==""{s.refreshBoot()};if s.galleryPending&&s.gallery!=nil{s.galleryPending=false;s.galleryAction()};if !s.home&&s.custom==""&&s.pending!=nil{p:=*s.pending;s.pending=nil;rows:=s.rows();if s.index<len(rows)&&key(rows[s.index])==key(p){s.openGallery(p)}};dirty=true
   case <-bootTimer.C:if s.advanceBootPreview(time.Now()){dirty=true}
-  case <-timer.C:if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
+  case <-timer.C:if !retDown.IsZero()&&time.Since(retDown)>=2*time.Second{return 0};if s.busy=="DOWNLOADING"{dirty=true};if s.full&&!s.reveal.IsZero()&&time.Now().After(s.reveal){s.reveal=time.Time{};dirty=true};s.requestThumb()
   }
  }
 }
