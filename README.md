@@ -71,6 +71,8 @@ Font Size offers XL (130%), L (115%), Default (100%), S (90%) and XS (80%). Q2 P
 
 **Theme Fonts** (on by default): Classic draws its labels in classic-light.ttf, and bold labels (Modern's Now Playing title) use bold.ttf, so replacing default.ttf alone leaves those unchanged. With Theme Fonts on, the system font also replaces both, sized to each face's capitals. Fonts over 6 MB, or without Basic Latin, are not used for them. The firmware assumes those faces have their own character sets, so characters your font lacks there draw blank.
 
+**Trimming large fonts:** Desktop CJK fonts are often 10–25 MB, which exceeds the 6 MB Theme Fonts limit and uses more RAM or `/mnt/data` space. To subset a `.ttf`/`.ttc` down to ~2–5 MB locally in your browser (zero upload) with Q2-native sizing, you can use [Q2 Font Trimmer](https://wansimon91-eng.github.io/q2-font-trimmer/) ([source](https://github.com/wansimon91-eng/q2-font-trimmer)).
+
 Customizer's leftover mounts (from opening Customizer, or Boot to → Customizer) are detached before an apply; with Boot to → Customizer they return at the next power-on.
 
 Fonts share their libraries and retain independent selections. CJK fallback is for missing stock glyphs, not replacement of every glyph. Conflicting language packs block CJK activation. Use trusted fonts; structural validation cannot establish safety of every glyph. System font does not replace independent apps' baked fonts.
