@@ -4,3 +4,4 @@ gameview=1
 row=library
 wifi=1
 removes=toolbox-apply
+relocatable=1

@@ -76,7 +76,7 @@ func storeDirs(root string)(string,string,error){
 }
 func client() *http.Client {
  roots,_:=x509.SystemCertPool(); if roots==nil{roots=x509.NewCertPool()}
- for _,p:=range []string{"/etc/scrobble-ca.pem","/mnt/mmc/.toolbox/cacert.pem"}{if b,e:=os.ReadFile(p);e==nil{roots.AppendCertsFromPEM(b)}}
+ for _,p:=range []string{"/etc/scrobble-ca.pem",filepath.Join(appDir(),"cacert.pem")}{if b,e:=os.ReadFile(p);e==nil{roots.AppendCertsFromPEM(b)}}
  return &http.Client{Timeout:3*time.Minute,Transport:&http.Transport{TLSClientConfig:&tls.Config{RootCAs:roots,MinVersion:tls.VersionTLS12},ResponseHeaderTimeout:20*time.Second},CheckRedirect:func(req *http.Request,via []*http.Request)error{
   if len(via)>5||req.URL.Scheme!="https"{return errors.New("Unsafe redirect")}
   switch req.URL.Hostname(){case "github.com","raw.githubusercontent.com","release-assets.githubusercontent.com","objects.githubusercontent.com","github-releases.githubusercontent.com":return nil};return errors.New("Unexpected host")

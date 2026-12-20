@@ -47,9 +47,11 @@ const applyUpdateMessage = "Run Library > Apps > Apply Toolbox Changes"
 // requestHandover asks the firmware to run the helper once Toolbox ends.
 func requestHandover() error { return atomicFile(handoverPath, []byte(applyHelperID+"\n")) }
 
-// applyHelperScript is the launcher. Store removal deletes only .toolbox/, so a
-// launcher without the binary removes its own folder; Boot to then falls back
-// to Q2 Pod.
+// applyHelperScript is the launcher. Store removal deletes only Toolbox's own
+// folder, so a launcher without the binary removes its own folder; Boot to then
+// falls back to Q2 Pod. Toolbox is relocatable: Q2 Pod 2.x keeps it in
+// .q2/apps/toolbox/, older firmware (and a manual install until the next mount)
+// in .toolbox/, so the launcher runs whichever is there.
 func applyHelperScript(root string) (string, error) {
 	if !filepath.IsAbs(root) || strings.ContainsAny(root, "'\r\n\x00") {
 		return "", errors.New("unsupported card path")
@@ -57,9 +59,12 @@ func applyHelperScript(root string) (string, error) {
 	root = filepath.Clean(root)
 	return "#!/bin/sh\n" +
 		"# Written by Toolbox at each start.\n" +
-		"bin='" + filepath.Join(root, ".toolbox", "q2-toolbox") + "'\n" +
-		"if [ ! -f \"$bin\" ]; then rm -rf '" + filepath.Join(root, applyHelperDir) + "'; exit 0; fi\n" +
-		"exec \"$bin\" --apply-customizations\n", nil
+		"for bin in '" + filepath.Join(root, ".q2", "apps", "toolbox", "q2-toolbox") + "' '" +
+		filepath.Join(root, ".toolbox", "q2-toolbox") + "'; do\n" +
+		"    [ -f \"$bin\" ] && exec \"$bin\" --apply-customizations\n" +
+		"done\n" +
+		"rm -rf '" + filepath.Join(root, applyHelperDir) + "'\n" +
+		"exit 0\n", nil
 }
 
 // ensureApplyHelper writes the helper's launcher, then its q2app (which makes
