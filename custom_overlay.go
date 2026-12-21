@@ -100,18 +100,18 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
   raw=bytes.Clone(b)
   font,e=systemFontBytes(root,b);if e!=nil{return p,e}
   // A custom overlay may not supply a trustworthy stock baseline. A later stock-size change needs Stock/Default first.
-  on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e};if !on{if e=ops.check(fontTarget);e!=nil{return p,e};orig,e:=ops.read(fontTarget,fontAssetLimit);if e==nil&&fontData(orig)==nil{if e=atomicFile(filepath.Join(tmp,"original-font.ttf"),orig);e!=nil{return p,e}}}
+  on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e};if !on{if e=ops.check(fontTarget);e!=nil{return p,e};orig,e:=ops.read(fontTarget,fontAssetLimit);if e==nil&&fontData(orig)==nil{if e=saveFontBaseline(root,tmp,orig);e!=nil{return p,e}}}
  }else if scale!=""{
   on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e}
-  baseline:=filepath.Join(tmp,"original-font.ttf")
   var b []byte
   if on{
+   baseline:=fontBaseline(root,tmp)
+   if baseline==""{return p,errors.New("Select Stock and Default, apply, then choose a font size")}
    b,e=customRead(baseline,fontAssetLimit)
-   if os.IsNotExist(e){return p,errors.New("Select Stock and Default, apply, then choose a font size")}
   }else{
    if e=ops.check(fontTarget);e!=nil{return p,e}
    b,e=ops.read(fontTarget,fontAssetLimit)
-   if e==nil{if e=fontData(b);e==nil{e=atomicFile(baseline,b)}}
+   if e==nil{if e=fontData(b);e==nil{e=saveFontBaseline(root,tmp,b)}}
   }
   if e!=nil{return p,e}
   font,e=stockFontBytes(b,scale);if e!=nil{return p,e}

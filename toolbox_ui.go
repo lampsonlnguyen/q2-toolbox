@@ -205,8 +205,8 @@ func(s *store) loadFontScalePreview(){
  if s.fontScaleIndex<0||s.fontScaleIndex>=len(fontScaleOptions){return}
  path:=fontTarget;kind:=customFont;id:=fontScaleOptions[s.fontScaleIndex].id
  if n,e:=selected(s.root,customFont);e==nil&&n!=""{if p,err:=customAssetPath(s.root,customFont,n);err==nil{path=p}else{return}}
- if path==fontTarget{if p:=filepath.Join(customTmp,"original-font.ttf");func()bool{st,e:=os.Lstat(p);return e==nil&&st.Mode().IsRegular()}(){path=p}}
- mode:=fitRelative;if path!=fontTarget&&!strings.HasSuffix(path,"original-font.ttf"){mode=fitCap}
+ if path==fontTarget{if p:=fontBaseline(s.root,customTmp);p!=""{path=p}}
+ mode:=fitRelative;if path!=fontTarget&&!strings.HasSuffix(path,fontBaselineName){mode=fitCap}
  if p,e:=makeFontFilePreview(kind,path,id,mode,stockCapRatio,ui.rest,ui.ink);e==nil{s.customPreview=p.image}
 }
 func(s *store) fontScaleMove(i int){i=min(max(i,0),len(fontScaleOptions)-1);if i!=s.fontScaleIndex{s.fontScaleIndex=i;s.loadFontScalePreview()}}

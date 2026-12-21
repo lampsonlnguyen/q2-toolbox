@@ -10,29 +10,38 @@ import (
  "syscall"
 )
 const cjkPersistentName="q2-cjk.ttf"
+// appDirs lists the card's app folders: .<id> at the root, then .q2/apps/<id>,
+// where Q2 Pod 2.0.6+ keeps a relocatable app (a language pack can be one).
+func appDirs(root string)([]string,error){
+ entries,e:=os.ReadDir(root);if e!=nil{return nil,e}
+ var dirs []string
+ for _,entry:=range entries{
+  if entry.IsDir()&&strings.HasPrefix(entry.Name(),".")&&token(strings.TrimPrefix(entry.Name(),".")){dirs=append(dirs,filepath.Join(root,entry.Name()))}
+ }
+ if moved,e:=os.ReadDir(filepath.Join(root,".q2","apps"));e==nil{
+  for _,entry:=range moved{if entry.IsDir()&&token(entry.Name()){dirs=append(dirs,filepath.Join(root,".q2","apps",entry.Name()))}}
+ }
+ return dirs,nil
+}
 type cjkPlan struct{ selected bool; name string; data []byte; skipBackup bool }
 // Firmware language_sync has priority on card mount/app install.
 func checkCJKLanguagePacks(root string,desired []byte)error{
- entries,e:=os.ReadDir(root);if e!=nil{return e}
- for _,entry:=range entries{
-  if !entry.IsDir()||!strings.HasPrefix(entry.Name(),".")||!token(strings.TrimPrefix(entry.Name(),".")){continue}
-  dir:=filepath.Join(root,entry.Name())
+ dirs,e:=appDirs(root);if e!=nil{return e}
+ for _,dir:=range dirs{
   q,e:=customRead(filepath.Join(dir,"q2app"),4096);if os.IsNotExist(e){continue};if e!=nil{return e}
   lang:=false
   for _,l:=range strings.Split(string(q),"\n"){k,v,ok:=strings.Cut(strings.TrimSpace(l),"=");if ok&&strings.TrimSpace(k)=="lang"&&strings.TrimSpace(v)=="1"{lang=true;break}}
   if !lang{continue}
   path:=filepath.Join(dir,"lang","cjk.ttf")
   b,e:=customRead(path,cjkFontLimit);if os.IsNotExist(e){continue};if e!=nil{return fmt.Errorf("cannot inspect language-pack CJK font: %w",e)}
-  if !bytes.Equal(b,desired){return fmt.Errorf("CJK font conflicts with language pack %s",entry.Name())}
+  if !bytes.Equal(b,desired){return fmt.Errorf("CJK font conflicts with language pack %s",filepath.Base(dir))}
  }
  return nil
 }
 // findLangPackCJK returns the first installed language pack's cjk.ttf bytes, if any.
 func findLangPackCJK(root string)([]byte,bool){
- entries,e:=os.ReadDir(root);if e!=nil{return nil,false}
- for _,entry:=range entries{
-  if !entry.IsDir()||!strings.HasPrefix(entry.Name(),".")||!token(strings.TrimPrefix(entry.Name(),".")){continue}
-  dir:=filepath.Join(root,entry.Name())
+ dirs,e:=appDirs(root);if e!=nil{return nil,false}
+ for _,dir:=range dirs{
   q,e:=customRead(filepath.Join(dir,"q2app"),4096);if e!=nil{continue}
   lang:=false
   for _,l:=range strings.Split(string(q),"\n"){k,v,ok:=strings.Cut(strings.TrimSpace(l),"=");if ok&&strings.TrimSpace(k)=="lang"&&strings.TrimSpace(v)=="1"{lang=true;break}}

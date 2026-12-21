@@ -22,7 +22,7 @@ const (
 )
 type customKind string
 const(customFont customKind="fonts";customBG customKind="backgrounds";customCover customKind="covers")
-func customBase(root string)string{return filepath.Join(root,".toolbox")}
+func customBase(root string)string{return toolboxDir(root)}  // .toolbox, or .q2/apps/toolbox once moved
 func customDir(root string,k customKind)string{return filepath.Join(customBase(root),string(k))}
 func selectionPath(root string,k customKind)string{return filepath.Join(customBase(root),"active_"+string(k)+".txt")}
 func initCustom(root string)error{

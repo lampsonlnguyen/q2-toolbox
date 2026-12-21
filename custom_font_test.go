@@ -47,6 +47,14 @@ func TestCJKLanguagePackConflict(t *testing.T){
  if e:=checkCJKLanguagePacks(root,goregular.TTF);e==nil{t.Fatal("conflict accepted")}
  if e:=checkCJKLanguagePacks(root,[]byte("other"));e!=nil{t.Fatal("same copy",e)}
 }
+func TestLanguagePackFoundWhenRelocated(t *testing.T){
+ root:=t.TempDir();dir:=filepath.Join(root,".q2","apps","langs")
+ if e:=os.MkdirAll(filepath.Join(dir,"lang"),0755);e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(dir,"q2app"),[]byte("name=Languages\nlang=1\nrelocatable=1\n"),0600);e!=nil{t.Fatal(e)}
+ if e:=os.WriteFile(filepath.Join(dir,"lang","cjk.ttf"),[]byte("pack"),0600);e!=nil{t.Fatal(e)}
+ if b,ok:=findLangPackCJK(root);!ok||string(b)!="pack"{t.Fatal("pack in .q2/apps not found")}
+ if e:=checkCJKLanguagePacks(root,goregular.TTF);e==nil{t.Fatal("conflict in .q2/apps accepted")}
+}
 func TestCJKApplyWithLanguagePackPresent(t *testing.T){
  root,data:=t.TempDir(),t.TempDir()
  if e:=initCustom(root);e!=nil{t.Fatal(e)}

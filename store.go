@@ -70,8 +70,8 @@ func safeDir(path string) error {
 func storeDirs(root string)(string,string,error){
  lock:=filepath.Join(root,"lockscreenimage")
  dir:=filepath.Join(lock,"packs")
- cache:=filepath.Join(root,".toolbox","cache")
- for _,p:=range []string{lock,dir,filepath.Join(root,".toolbox"),cache}{if e:=safeDir(p);e!=nil{return "","",e}}
+ base:=toolboxDir(root);cache:=filepath.Join(base,"cache")
+ for _,p:=range []string{lock,dir,base,cache}{if e:=safeDir(p);e!=nil{return "","",e}}
  return dir,cache,nil
 }
 func client() *http.Client {
