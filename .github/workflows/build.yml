@@ -28,7 +28,7 @@ jobs:
           path: |
             dist/toolbox.zip
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.0')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.1')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -43,7 +43,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [ "$tag" = main ]; then tag=v0.8.0; fi
+          if [ "$tag" = main ]; then tag=v0.8.1; fi
           flags=()
           if [[ "$tag" == *-beta* ]]; then flags+=(--prerelease); fi
           notes="Q2 Toolbox card app. Physical-device retest required."
@@ -76,5 +76,8 @@ jobs:
           fi
           if [[ "$tag" == v0.8.0 ]]; then
             notes="Official release. Toolbox runs as a normal app without root and keeps Q2 Pod's Wi-Fi. When you leave Toolbox with changes it asks Apply or Don't Apply. On Q2 Pod 2.0.1, choose Apply, then run Library > Apps > Apply Toolbox Changes (Toolbox shows this and keeps reminding you while changes are waiting). On Q2 Pod with handover (DiamondBond/q2-pod#750) Apply runs directly. New since beta.5: a custom CJK Font now applies when a .langs language pack is installed (the pack's cjk.ttf is never changed, and Toolbox re-applies if Q2 Pod's language sync replaces it); much less internal storage needed for a CJK font on 128 MB Q2s; a CJK problem no longer blocks the other customizations; faster boot when the CJK font is unchanged; Now Playing Background applies to all themes. Thanks to wansimon91-eng (#10). Fonts: sized like stock, Theme Fonts for Classic and bold labels."
+          fi
+          if [[ "$tag" == v0.8.1 ]]; then
+            notes="Fixes. Less RAM: the stock font snapshot Toolbox keeps for Stock + Font Size (about 9 MB) now lives in Toolbox's folder on the card instead of /tmp, which is RAM on the Q2 (#13). Toolbox works from either app folder: on Q2 Pod 2.0.6 and later the App Store can keep it in .q2/apps/toolbox/ (relocatable=1); your selections, cache and the Apply helper follow it, and language packs in .q2/apps/ are found too. Theme Fonts still stage their own copies in /tmp."
           fi
           gh release create "$tag" "${flags[@]}" dist/toolbox.zip --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
