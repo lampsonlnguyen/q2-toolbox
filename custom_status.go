@@ -59,9 +59,9 @@ func applyCustomizations(root string)error{
  p,e:=buildOverlayPlan(root,customTmp,ops);if e!=nil{return fail(e)}
  s.Desired[fontSizeKey]=p.desired[fontSizeKey];s.Desired[themeFontsKey]=p.desired[themeFontsKey]
  // Fast-path persistent CJK font on clean boot: skip re-reading/hashing 20-30 MB of TTFs
- // when q2-cjk.ttf is already applied and unchanged.
+ // when the CJK file is already applied and unchanged.
  skipCJK:=!customPending(root)&&s.Phase=="applied"&&s.LastApplied!=nil&&s.LastApplied[customCJK]==s.Desired[customCJK]
- if skipCJK&&s.Desired[customCJK]!=""{if st,se:=os.Lstat(filepath.Join("/mnt/data",cjkPersistentName));se!=nil||!st.Mode().IsRegular()||st.Size()<12||(s.CJKSize>0&&st.Size()!=s.CJKSize){skipCJK=false}}
+ if skipCJK&&s.Desired[customCJK]!=""{if st,se:=os.Lstat(filepath.Join("/mnt/data",cjkFile(root)));se!=nil||!st.Mode().IsRegular()||st.Size()<12||(s.CJKSize>0&&st.Size()!=s.CJKSize){skipCJK=false}}
  var cjk cjkPlan;var cjkErr error
  if !skipCJK{cjk,cjkErr=prepareCJK(root,"/mnt/data")}
  pictures,e:=prepareNativePicturesScoped(root,"/mnt/data",false);if e!=nil{return fail(e)}
@@ -71,12 +71,13 @@ func applyCustomizations(root string)error{
  // Temporary overlays committed; report them even if a persistent write fails.
  if s.LastApplied==nil{s.LastApplied=map[customKind]string{}}
  for k,n:=range p.desired{s.LastApplied[k]=n}
- if cjkErr!=nil{return fail(cjkErr)}
- if !skipCJK{if e=applyCJK("/mnt/data",cjk);e!=nil{return fail(e)}}
- if cjk.selected{s.LastApplied[customCJK]=cjk.name;if cjk.name==""{s.CJKSize=0}else{s.CJKSize=int64(len(cjk.data))}}
  if pictures.logo!=nil{if e=applyCardPicture(*pictures.logo);e!=nil{return fail(e)}}
  // The native logo source is published, not a claim the splash has already changed.
  if pictures.logo!=nil{s.LastApplied[customLogo]=pictures.logoName}
+ // Last, so a CJK font that can't be applied holds nothing else back (#11).
+ if !skipCJK&&cjkErr==nil{cjkErr=applyCJK(root,"/mnt/data",cjk)}
+ if cjkErr!=nil{return fail(cjkErr)}
+ if cjk.selected{s.LastApplied[customCJK]=cjk.name;if cjk.name==""{s.CJKSize=0}else{s.CJKSize=int64(len(cjk.data))}}
  // Removed persistent backdrop feature: leave existing user files and receipts untouched.
  delete(s.LastApplied,customIcons)
  s.Phase="applied"

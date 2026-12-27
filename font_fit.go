@@ -84,7 +84,10 @@ func cmapGlyph(b []byte, r rune) int {
 		for g := 0; g < groups && 16+12*g+12 <= len(s); g++ {
 			e := s[16+12*g:]
 			lo, hi, start := rune(binary.BigEndian.Uint32(e)), rune(binary.BigEndian.Uint32(e[4:])), int(binary.BigEndian.Uint32(e[8:]))
-			if r >= lo && r <= hi {
+			if r < lo { // in order
+				return 0
+			}
+			if r <= hi {
 				return start + int(r-lo)
 			}
 		}
@@ -125,30 +128,38 @@ func cmapGlyph(b []byte, r rune) int {
 	return 0
 }
 
-// glyphTop is a TrueType glyph's yMax, false for none or an empty glyph.
-func glyphTop(b []byte, gid int) (int, bool) {
-	tabs := sfntTables(b)
+// glyphData is TrueType glyph gid's own bytes, nil for none or an empty glyph.
+func glyphData(b []byte, tabs map[string]sfntTable, gid int) []byte {
 	head, loca, glyf := tabs["head"], tabs["loca"], tabs["glyf"]
-	if gid <= 0 || head.size < 54 || glyf.size == 0 {
-		return 0, false
+	if gid < 0 || head.size < 54 {
+		return nil
 	}
 	long := binary.BigEndian.Uint16(b[head.off+50:]) == 1
 	var off, next int
 	if long {
 		if 4*gid+8 > loca.size {
-			return 0, false
+			return nil
 		}
 		off, next = int(binary.BigEndian.Uint32(b[loca.off+4*gid:])), int(binary.BigEndian.Uint32(b[loca.off+4*gid+4:]))
 	} else {
 		if 2*gid+4 > loca.size {
-			return 0, false
+			return nil
 		}
 		off, next = 2*int(binary.BigEndian.Uint16(b[loca.off+2*gid:])), 2*int(binary.BigEndian.Uint16(b[loca.off+2*gid+2:]))
 	}
-	if next-off < 10 || off+10 > glyf.size {
+	if off < 0 || next-off < 10 || next > glyf.size {
+		return nil
+	}
+	return b[glyf.off+off : glyf.off+next]
+}
+
+// glyphTop is a TrueType glyph's yMax, false for none or an empty glyph.
+func glyphTop(b []byte, gid int) (int, bool) {
+	g := glyphData(b, sfntTables(b), gid)
+	if gid <= 0 || g == nil {
 		return 0, false
 	}
-	return int(int16(binary.BigEndian.Uint16(b[glyf.off+off+8:]))), true
+	return int(int16(binary.BigEndian.Uint16(g[8:]))), true
 }
 
 // capHeight: OS/2 sCapHeight (version 2 on), else the "H" glyph's top; 0 when neither.

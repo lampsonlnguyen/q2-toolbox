@@ -72,15 +72,6 @@ func TestThemeFontsFollowTheSystemFont(t *testing.T) {
 	}
 }
 
-func TestThemeFontsRefuseWhatTheFacesNeed(t *testing.T) {
-	if themeFontsUsable(goregular.TTF) != "" {
-		t.Fatal("Go Regular has Basic Latin")
-	}
-	if themeFontsUsable(make([]byte, themeFontLimit+1)) == "" {
-		t.Fatal("over the limit")
-	}
-}
-
 func TestApplyFromToolboxHandsOver(t *testing.T) {
 	s, _, _ := flow(t)
 	s.root = t.TempDir()

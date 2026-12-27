@@ -92,12 +92,13 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
  for _,k:=range []customKind{customFont,customBG,customCover,customDots}{
   n,e:=selected(root,k);if e!=nil{return p,e};p.desired[k]=n
  }
- var font,bg,raw []byte
+ var font,bg,face []byte
  scale,e:=selectedFontScale(root);if e!=nil{return p,e};p.desired[fontSizeKey]=scale
  themeFonts,e:=themeFontsSetting(root);if e!=nil{return p,e};p.desired[themeFontsKey]=themeFonts
  if n:=p.desired[customFont];n!=""{
   b,e:=readCustomAsset(root,customFont,n);if e!=nil{return p,e}
-  raw=bytes.Clone(b)
+  // Before b is sized in place. A font that can't stand in leaves the theme faces stock.
+  if themeFonts!="off"{if f,e:=themeFace(b);e==nil{face=f}}
   font,e=systemFontBytes(root,b);if e!=nil{return p,e}
   // A custom overlay may not supply a trustworthy stock baseline. A later stock-size change needs Stock/Default first.
   on,e:=ops.owned(filepath.Join(tmp,"font.ttf"),fontTarget);if e!=nil{return p,e};if !on{if e=ops.check(fontTarget);e!=nil{return p,e};orig,e:=ops.read(fontTarget,fontAssetLimit);if e==nil&&fontData(orig)==nil{if e=saveFontBaseline(root,tmp,orig);e!=nil{return p,e}}}
@@ -121,7 +122,7 @@ func buildOverlayPlan(root,tmp string,ops overlayOps)(overlayPlan,error){
   var out bytes.Buffer;if e=png.Encode(&out,backgroundScale(im,375,288));e!=nil{return p,e};bg=out.Bytes()
  }
  for _,c:=range []overlayChange{{"font.ttf",font},{"np.png",bg}}{if e:=p.add(c.key,c.data);e!=nil{return p,e}}
- if e=addThemeFontOverlays(&p,tmp,ops,raw,scale,themeFonts!="off");e!=nil{return p,e};raw=nil
+ if e=addThemeFontOverlays(&p,tmp,ops,face,scale);e!=nil{return p,e}
  dots,e:=selectedDots(root,p.desired[customDots],p.desired[customIcons]);if e!=nil{return p,e}
  if e=addPageOverlays(&p,tmp,ops,bg!=nil,dots);e!=nil{return p,e}
  // Retired packs are never activated again; detach only owned legacy mounts.

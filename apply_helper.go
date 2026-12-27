@@ -23,11 +23,21 @@ var addonCapsPath = "/tmp/q2-addon.caps"
 // https://github.com/DiamondBond/q2-pod/pull/750).
 var handoverPath = "/tmp/q2-toolbox.handover"
 
-func supportsHandover(caps []byte) bool {
+func supportsHandover(caps []byte) bool { return hasCap(caps, "handover") }
+
+func hasCap(caps []byte, want string) bool {
 	for _, word := range strings.Fields(string(caps)) {
-		if word == "handover" { return true }
+		if word == want { return true }
 	}
 	return false
+}
+
+// firmwareHas asks the capability words, or while Q2 Pod has not started yet (the helper as
+// Boot to) those Toolbox kept beside the helper at its last start.
+func firmwareHas(root, word string) bool {
+	caps, e := os.ReadFile(addonCapsPath)
+	if e != nil { caps, _ = os.ReadFile(filepath.Join(root, applyHelperDir, "caps")) }
+	return hasCap(caps, word)
 }
 
 // applyHelperQ2app is the helper as a row in Library > Apps: on Q2 Pod without
@@ -84,6 +94,9 @@ func ensureApplyHelperWithCaps(root string, caps []byte) error {
 		return e
 	}
 	if e = helperFile(filepath.Join(dir, "q2-"+applyHelperDir[1:]), []byte(script), 0755); e != nil {
+		return e
+	}
+	if e = helperFile(filepath.Join(dir, "caps"), caps, 0644); e != nil {
 		return e
 	}
 	return helperFile(filepath.Join(dir, "q2app"), []byte(applyHelperManifest(caps)), 0644)

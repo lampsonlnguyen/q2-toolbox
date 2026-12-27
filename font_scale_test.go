@@ -40,10 +40,10 @@ func TestScaledCJKRestoresOwnedOriginal(t *testing.T){
  p,e:=prepareCJK(root,data);if e!=nil||p.selected{t.Fatal("unmanaged CJK touched",e)}
  if e:=os.WriteFile(filepath.Join(customDir(root,customCJK),"test.ttf"),goregular.TTF,0600);e!=nil{t.Fatal(e)}
  if e:=saveSelection(root,customCJK,"test.ttf");e!=nil{t.Fatal(e)}
- p,e=prepareCJK(root,data);if e!=nil{t.Fatal(e)};if e=applyCJK(data,p);e!=nil{t.Fatal(e)}
+ p,e=prepareCJK(root,data);if e!=nil{t.Fatal(e)};if e=applyCJK(root,data,p);e!=nil{t.Fatal(e)}
  b,e:=os.ReadFile(path);if e!=nil||sumFontBytes(b)!=0xB1B0AFBA||bytes.Equal(b,goregular.TTF){t.Fatal("scaled copy",e)}
  if e=saveSelection(root,customCJK,"");e!=nil{t.Fatal(e)}
- p,e=prepareCJK(root,data);if e!=nil{t.Fatal(e)};if e=applyCJK(data,p);e!=nil{t.Fatal(e)}
+ p,e=prepareCJK(root,data);if e!=nil{t.Fatal(e)};if e=applyCJK(root,data,p);e!=nil{t.Fatal(e)}
  b,e=os.ReadFile(path);if e!=nil||!bytes.Equal(b,orig){t.Fatal("original not restored",e)}
 }
 func TestStockFontScalingAndRestore(t *testing.T){

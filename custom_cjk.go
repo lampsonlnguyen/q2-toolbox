@@ -3,13 +3,16 @@ package main
 import (
  "bytes"
  "errors"
- "fmt"
  "os"
  "path/filepath"
  "strings"
  "syscall"
 )
 const cjkPersistentName="q2-cjk.ttf"
+// Q2 Pod 2.0.4+ (the cjkcustom word) reads this file before q2-cjk.ttf, which it keeps as the
+// language pack's: at each card mount it copies the pack's cjk.ttf over anything else there.
+const cjkOwnName="q2-cjk-custom.ttf"
+func cjkFile(root string)string{if firmwareHas(root,"cjkcustom"){return cjkOwnName};return cjkPersistentName}
 // appDirs lists the card's app folders: .<id> at the root, then .q2/apps/<id>,
 // where Q2 Pod 2.0.6+ keeps a relocatable app (a language pack can be one).
 func appDirs(root string)([]string,error){
@@ -23,21 +26,7 @@ func appDirs(root string)([]string,error){
  }
  return dirs,nil
 }
-type cjkPlan struct{ selected bool; name string; data []byte; skipBackup bool }
-// Firmware language_sync has priority on card mount/app install.
-func checkCJKLanguagePacks(root string,desired []byte)error{
- dirs,e:=appDirs(root);if e!=nil{return e}
- for _,dir:=range dirs{
-  q,e:=customRead(filepath.Join(dir,"q2app"),4096);if os.IsNotExist(e){continue};if e!=nil{return e}
-  lang:=false
-  for _,l:=range strings.Split(string(q),"\n"){k,v,ok:=strings.Cut(strings.TrimSpace(l),"=");if ok&&strings.TrimSpace(k)=="lang"&&strings.TrimSpace(v)=="1"{lang=true;break}}
-  if !lang{continue}
-  path:=filepath.Join(dir,"lang","cjk.ttf")
-  b,e:=customRead(path,cjkFontLimit);if os.IsNotExist(e){continue};if e!=nil{return fmt.Errorf("cannot inspect language-pack CJK font: %w",e)}
-  if !bytes.Equal(b,desired){return fmt.Errorf("CJK font conflicts with language pack %s",filepath.Base(dir))}
- }
- return nil
-}
+type cjkPlan struct{ selected bool; name string; data []byte; skipBackup,own bool }
 // findLangPackCJK returns the first installed language pack's cjk.ttf bytes, if any.
 func findLangPackCJK(root string)([]byte,bool){
  dirs,e:=appDirs(root);if e!=nil{return nil,false}
@@ -61,6 +50,7 @@ func prepareCJK(root,dataDir string)(cjkPlan,error){
   b,e=readCustomAsset(root,customCJK,n);if e!=nil{return p,e}
   b,e=cjkFontBytes(b);if e!=nil{return p,e}
  }
+ if cjkFile(root)==cjkOwnName{p.own=true;p.data=b;return p,nil}
  old,actual,e:=readPersistent(filepath.Join(dataDir,cjkPersistentName),cjkFontLimit);if e!=nil{return p,e}
  receipt:=filepath.Join(dataDir,".q2-toolbox-backups",cjkPersistentName+".json")
  prior,e:=loadReceipt(receipt,cjkFontLimit);hasReceipt:=e==nil
@@ -91,8 +81,33 @@ func prepareCJK(root,dataDir string)(cjkPlan,error){
  if uint64(fs.Bavail)*uint64(fs.Bsize)<reserve{return p,errors.New("Not enough internal storage for CJK font and backup")}
  p.data=b;return p,nil
 }
-func applyCJK(dataDir string,p cjkPlan)error{
+// releaseSharedCJK gives q2-cjk.ttf back once Toolbox has a file of its own: with a language pack
+// it goes and Q2 Pod copies the pack's again, else the original in the receipt returns. One
+// changed since Toolbox wrote it stays.
+func releaseSharedCJK(root,dataDir string)error{
+ target,receipt,_,e:=persistentPaths(dataDir,cjkPersistentName);if e!=nil{return e}
+ _,actual,e:=readPersistent(target,cjkFontLimit);if e!=nil{return e}
+ if pack,ok:=findLangPackCJK(root);ok{
+  if actual.Present&&actual.Hash!=digestBytes(pack){if e=durableRemove(target);e!=nil{return e}}
+  return durableRemove(receipt)
+ }
+ r,e:=loadReceipt(receipt,cjkFontLimit);if os.IsNotExist(e){return nil};if e!=nil{return e}
+ if actual!=r.Current&&(r.Pending==nil||actual!=*r.Pending){return durableRemove(receipt)}
+ return changePersistent(dataDir,cjkPersistentName,nil)
+}
+// applyOwnCJK writes b as Toolbox's own file, nil for none. The font on the card is the only
+// original, so there is no backup, and the old file goes first: two needn't fit.
+func applyOwnCJK(dataDir string,b []byte)error{
+ target:=filepath.Join(dataDir,cjkOwnName)
+ if b==nil{return durableRemove(target)}
+ old,e:=customRead(target,cjkFontLimit);if e==nil&&bytes.Equal(old,b){return nil}
+ if e=checkDirSpace(dataDir,int64(len(b)-len(old)),4<<20,"Not enough internal storage for CJK font");e!=nil{return e}
+ if e=durableRemove(target);e!=nil{return e}
+ return durableFile(target,b,0644)
+}
+func applyCJK(root,dataDir string,p cjkPlan)error{
  if !p.selected{return nil}
+ if p.own{if e:=releaseSharedCJK(root,dataDir);e!=nil{return e};return applyOwnCJK(dataDir,p.data)}
  if p.skipBackup{
   target,receipt,_,e:=persistentPaths(dataDir,cjkPersistentName);if e!=nil{return e}
   lock,e:=lockCustomEngine(filepath.Dir(receipt));if e!=nil{return e};defer lock.Close()

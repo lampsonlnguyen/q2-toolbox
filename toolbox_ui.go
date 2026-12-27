@@ -289,7 +289,7 @@ func(s *store) toggleThemeFonts(){
  v,e:=themeFontsSetting(s.root);if e!=nil{s.homeMessage=e.Error();return}
  if e=saveThemeFonts(s.root,v=="off");e!=nil{s.homeMessage=e.Error();return}
  s.customDirty=true;s.homeMessage="Theme Fonts "+themeFontsLabel(map[bool]string{true:"",false:"off"}[v=="off"])
- if n,e:=selected(s.root,customFont);e==nil&&n!=""&&v=="off"{if b,e:=readCustomAsset(s.root,customFont,n);e==nil{if why:=themeFontsUsable(b);why!=""{s.homeMessage=why}}}
+ if n,e:=selected(s.root,customFont);e==nil&&n!=""&&v=="off"{if b,e:=readCustomAsset(s.root,customFont,n);e==nil{if _,e:=themeFace(b);e!=nil{s.homeMessage=e.Error()}}}
  if e:=markCustomPending(s.root);e!=nil{s.homeMessage="Saved; pending marker failed: "+e.Error()}
 }
 func directApplyAvailable(root string)bool{
